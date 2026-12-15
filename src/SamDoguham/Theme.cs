@@ -2,8 +2,6 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
-using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace SamDoguham
@@ -31,50 +29,39 @@ namespace SamDoguham
         }
 
         // ── 글꼴 ──────────────────────────────────────────────
-        // 화면 글자는 모두 주아체(exe 안에 내장).
-        // 단, 입력칸·폴더 목록처럼 윈도우가 직접 그리는 칸은 주아체를 못 써서 맑은 고딕(Plain).
+        // 화면 글자는 모두 설정에서 고른 글꼴(AppFont.cs, exe 안에 내장).
+        // 단, 입력칸·폴더 목록처럼 윈도우가 직접 그리는 칸은 내장 글꼴을 못 써서 맑은 고딕(Plain).
 
-        private static readonly PrivateFontCollection Fonts = new PrivateFontCollection();
-        private static FontFamily _jua;
+        /// <summary>지금 쓰는 글꼴. 바꾸면 샘 도구함을 다시 켜서 적용한다.</summary>
+        public static AppFont Current { get; private set; } = AppFont.Default;
 
-        [DllImport("gdi32.dll")]
-        private static extern IntPtr AddFontMemResourceEx(IntPtr pbFont, uint cbFont, IntPtr pdv, ref uint pcFonts);
-
-        /// <summary>프로그램 시작 때 한 번 부른다. 실패하면 맑은 고딕으로 대신 쓴다.</summary>
+        /// <summary>프로그램 시작 때 한 번 부른다. 글꼴을 못 올리면 맑은 고딕으로 대신 쓴다.</summary>
         public static void LoadFonts()
         {
-            try
-            {
-                using (var s = typeof(Theme).Assembly.GetManifestResourceStream("SamDoguham.Jua.ttf"))
-                using (var ms = new MemoryStream())
-                {
-                    s.CopyTo(ms);
-                    byte[] data = ms.ToArray();
-                    // 메모리에 올린 글꼴은 프로그램이 끝날 때까지 놓아 주지 않는다 (일부러)
-                    IntPtr ptr = Marshal.AllocCoTaskMem(data.Length);
-                    Marshal.Copy(data, 0, ptr, data.Length);
-                    uint count = 0;
-                    AddFontMemResourceEx(ptr, (uint)data.Length, IntPtr.Zero, ref count); // 일반 글자 그리기용
-                    Fonts.AddMemoryFont(ptr, data.Length);                                // 그림 그리기용
-                    if (Fonts.Families.Length > 0) _jua = Fonts.Families[0];
-                }
-            }
-            catch (Exception) { _jua = null; }
+            Current = AppFont.Chosen();
+            AppFont.EnsureShared(Current);
         }
 
-        public static bool JuaLoaded => _jua != null;
+        public static string FontName => Current.Usable ? Current.Name : "기본 글꼴";
 
-        public static Font Title(float size) =>
-            _jua != null ? new Font(_jua, size, FontStyle.Regular, GraphicsUnit.Point) : Plain(size, true);
+        /// <summary>글자를 가로·세로 모두 부드럽게 그리는 방식 (SmoothText.cs 참고)</summary>
+        public const TextRenderingHint TextHint = TextRenderingHint.AntiAlias;
+
+        private static Font Make(AppFont font, float size, bool bold) => font.Make(size, bold) ?? Plain(size, bold);
+
+        /// <summary>제목용 (굵은 글꼴이 있으면 굵게)</summary>
+        public static Font Title(float size) => Make(Current, size, true);
+
+        /// <summary>본문용</summary>
+        public static Font Body(float size, bool bold = false) => Make(Current, size, bold);
 
         /// <summary>
-        /// 주아체 글자 그리기. 내장 글꼴은 윈도우 기본 글자 그리기(GDI)로는 안 보일 때가 있어서
+        /// 글자 그리기. 내장 글꼴은 윈도우 기본 글자 그리기(GDI)로는 안 보일 때가 있어서
         /// 그림 그리기 방식(GDI+)으로 직접 그린다.
         /// </summary>
-        public static void DrawTitleText(Graphics g, string text, float size, RectangleF r, Color color,
-            StringAlignment align = StringAlignment.Center)
+        public static void DrawText(Graphics g, string text, AppFont font, float size, bool bold, RectangleF r, Color color, StringAlignment align)
         {
-            using (var f = Title(size))
+            using (var f = Make(font, size, bold))
             using (var brush = new SolidBrush(color))
             using (var sf = new StringFormat(StringFormatFlags.NoWrap)
             {
@@ -82,14 +69,14 @@ namespace SamDoguham
             })
             {
                 var old = g.TextRenderingHint;
-                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                g.TextRenderingHint = TextHint;
                 g.DrawString(text ?? "", f, brush, r, sf);
                 g.TextRenderingHint = old;
             }
         }
 
-        public static Font Body(float size, bool bold = false) =>
-            _jua != null ? new Font(_jua, size, FontStyle.Regular, GraphicsUnit.Point) : Plain(size, bold);
+        public static void DrawTitleText(Graphics g, string text, float size, RectangleF r, Color color) =>
+            DrawText(g, text, Current, size, true, r, color, StringAlignment.Center);
 
         public static Font Plain(float size, bool bold = false) =>
             new Font("맑은 고딕", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
@@ -135,7 +122,7 @@ namespace SamDoguham
                 using (var white = new SolidBrush(Color.White))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                 {
-                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    g.TextRenderingHint = TextHint;
                     g.DrawString(icon.Substring(2, 1), f, white, new RectangleF(box.X, box.Y + box.Height * 0.04f, box.Width, box.Height), sf);
                 }
                 g.Restore(state);
@@ -189,7 +176,7 @@ namespace SamDoguham
         /// <summary>테두리 없는 납작한 버튼</summary>
         public static Button FlatButton(string text, bool primary = false)
         {
-            var b = new Button
+            var b = new SmoothButton
             {
                 Text = text,
                 AutoSize = true,

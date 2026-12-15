@@ -84,7 +84,7 @@ namespace SamDoguham
             CancelButton = cancel;
         }
 
-        private static Label Caption(string text) => new Label
+        private static Label Caption(string text) => new SmoothLabel
         {
             Text = text, AutoSize = true, ForeColor = Theme.SubText, Margin = new Padding(0, 10, 0, 4)
         };

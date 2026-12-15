@@ -45,6 +45,20 @@ namespace SamDoguham
         public List<TabDef> Tabs { get; set; } = new List<TabDef>();       // 내 탭 목록 (순서·이름)
         public string LessonTab { get; set; } = "lesson";                   // "내 수업 자료"를 보여 줄 탭
         public Dictionary<string, string> NameOf { get; set; } = new Dictionary<string, string>(); // 내가 바꾼 이름 (id → 이름)
+        public School School { get; set; }                                 // 우리 학교 (안 골랐으면 null)
+    }
+
+    /// <summary>나이스에서 고른 학교. 급식·학사일정은 교육청 코드 + 학교 코드로 찾는다.</summary>
+    public class School
+    {
+        public string OfficeCode { get; set; }  // 교육청 코드 (예: B10)
+        public string Code { get; set; }        // 학교 코드 (예: 7130170)
+        public string Name { get; set; }
+        public string Kind { get; set; }        // 초등학교, 중학교, 고등학교 …
+        public string Region { get; set; }
+        public string Address { get; set; }
+
+        public bool IsValid() => !string.IsNullOrEmpty(OfficeCode) && !string.IsNullOrEmpty(Code) && !string.IsNullOrEmpty(Name);
     }
 
     /// <summary>탭 하나 (이름은 마음대로 바꿀 수 있음)</summary>

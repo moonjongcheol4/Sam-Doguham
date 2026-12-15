@@ -7,7 +7,7 @@
     { "id": "pumui", "name": "품의 도우미", "desc": "장바구니로 품의 작성", "tab": "work", "kind": "app", "repo": "pumui-doumi", "color": "#2C3E66", "icon": "T:품" },
     { "id": "hangul", "name": "한글 도우미", "desc": "한글 편집 보조 패널", "tab": "work", "kind": "app", "repo": "hangul-doumi", "package": "zip", "color": "#2B63C4", "icon": "T:한" },
     { "id": "attendance", "name": "체험학습 출석체크", "desc": "명렬·연락처로 출석 확인", "tab": "work", "kind": "web", "url": "https://moonjongcheol4.github.io/attendance/", "color": "#25795A", "icon": "check" },
-    { "id": "odab", "name": "오답노트", "desc": "시험지로 오답노트 만들기", "tab": "lesson", "kind": "web", "url": "https://moonjongcheol4.github.io/odab-note/", "color": "#7A5AA6", "icon": "notebook" },
+    { "id": "odab", "name": "오답노트", "desc": "시험지로 오답노트 만들기", "tab": "lesson", "kind": "soon", "url": "https://moonjongcheol4.github.io/odab-note/", "color": "#7A5AA6", "icon": "notebook" },
     { "id": "science", "name": "나만의 과학실", "desc": "수업 시뮬레이션 모음", "tab": "lesson", "kind": "web", "url": "", "color": "#B5781F", "icon": "flask" }
   ]
 }

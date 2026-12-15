@@ -12,7 +12,7 @@ namespace SamDoguham
 {
     /// <summary>
     /// 샘 도구함 메인 화면.
-    ///  ┌ 머리줄: 제목 · [새로 확인] [목록 편집] [도움말]
+    ///  ┌ 머리줄: 제목 · [새로 확인] [목록 편집] [설정] [도움말]
     ///  ├ 새 버전 알림 줄 (샘 도구함 새 버전이 있을 때만)
     ///  ├ 탭: 업무 도구 | 수업 도구 | 내 목록 | + 탭   (탭은 사용자가 이름·순서·추가·삭제 가능)
     ///  ├ 본문 (탭마다 다른 화면)
@@ -30,11 +30,11 @@ namespace SamDoguham
         private readonly Panel _lunchSlot = new Panel { Dock = DockStyle.Fill, Visible = false };    // 1.1 급식 자리
         private Panel _lessonSection;                       // "내 수업 자료" 묶음 (지정한 탭에 붙음)
         private readonly TreeView _lessonTree = new TreeView();
-        private readonly Label _lessonInfo = new Label();
-        private readonly Label _status = new Label();
+        private readonly Label _lessonInfo = new SmoothLabel();
+        private readonly Label _status = new SmoothLabel();
         private Button _refreshButton, _editButton;
         private readonly Panel _updateBar = new Panel { Dock = DockStyle.Top, Visible = false };
-        private readonly Label _updateText = new Label();
+        private readonly Label _updateText = new SmoothLabel();
         private Button _updateButton;
         private bool _updateLater;   // [나중에]를 눌렀으면 이번에는 다시 띄우지 않는다
         private readonly ToolTip _tips = new ToolTip();
@@ -127,7 +127,7 @@ namespace SamDoguham
             foreach (var def in _settings.Tabs)
             {
                 var tab = def;
-                var label = new Label
+                var label = new SmoothLabel
                 {
                     Text = tab.Name, AutoSize = false, Height = Px(42), TextAlign = ContentAlignment.MiddleCenter,
                     Font = Theme.Title(13f), Cursor = Cursors.Hand, Margin = new Padding(0), Tag = tab.Id
@@ -148,7 +148,7 @@ namespace SamDoguham
                 MakeTabDraggable(label, tab);
                 _tabBar.Controls.Add(label);
             }
-            var add = new Label
+            var add = new SmoothLabel
             {
                 Text = "+ 탭", AutoSize = false, Size = new Size(Px(64), Px(42)), TextAlign = ContentAlignment.MiddleCenter,
                 Font = Theme.Title(12f), ForeColor = Theme.SubText, Cursor = Cursors.Hand, Margin = new Padding(0)
@@ -248,15 +248,17 @@ namespace SamDoguham
 
             // 머리줄
             var header = new Panel { Dock = DockStyle.Top, Height = Px(64), Padding = new Padding(Px(22), Px(12), Px(18), 0) };
-            var title = new Label { Text = "샘 도구함", AutoSize = true, Font = Theme.Title(20), ForeColor = Theme.Text, Dock = DockStyle.Left };
+            var title = new SmoothLabel { Text = "샘 도구함", AutoSize = true, Font = Theme.Title(20), ForeColor = Theme.Text, Dock = DockStyle.Left };
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, Padding = new Padding(0, Px(6), 0, 0) };
             _refreshButton = Theme.FlatButton("새로 확인");
             _refreshButton.Click += async (s, e) => await RefreshAsync(force: true);
             _editButton = Theme.FlatButton("목록 편집");
             _editButton.Click += (s, e) => ToggleEdit();
+            var settings = Theme.FlatButton("설정");
+            settings.Click += (s, e) => ShowSettings();
             var help = Theme.FlatButton("도움말");
             help.Click += (s, e) => ShowHelp();
-            buttons.Controls.AddRange(new Control[] { _refreshButton, _editButton, help });
+            buttons.Controls.AddRange(new Control[] { _refreshButton, _editButton, settings, help });
             header.Controls.Add(buttons);
             header.Controls.Add(title);
 
@@ -328,7 +330,7 @@ namespace SamDoguham
             var section = new Panel { Dock = DockStyle.Fill };
 
             var head = new Panel { Dock = DockStyle.Top, Height = Px(46), Padding = new Padding(Px(6), Px(12), 0, 0) };
-            var caption = new Label { Text = "내 수업 자료", Font = Theme.Title(14), AutoSize = true, Dock = DockStyle.Left };
+            var caption = new SmoothLabel { Text = "내 수업 자료", Font = Theme.Title(14), AutoSize = true, Dock = DockStyle.Left };
             var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(Px(10), 0, 0, 0) };
             var connect = Theme.FlatButton("폴더 연결", true);
             connect.Click += async (s, e) => await ChooseLessonFolderAsync();
@@ -1174,6 +1176,21 @@ namespace SamDoguham
             }
         }
 
+        private void ShowSettings()
+        {
+            bool restart;
+            using (var d = new SettingsDialog(_settings, SaveSettingsQuiet))
+            {
+                d.ShowDialog(this);
+                restart = d.RestartWanted;
+            }
+            if (!restart) return;
+            if (_installing) { Note("도구를 내려받는 중이라 지금은 다시 켤 수 없어요.\n글꼴은 다음에 샘 도구함을 켤 때 바뀌어요."); return; }
+            try { SelfUpdate.Restart(); }
+            catch (Exception) { Note("저절로 다시 켜지 못했어요. 샘 도구함을 껐다가 켜면 글꼴이 바뀌어요."); return; }
+            Close();
+        }
+
         private void ShowHelp()
         {
             Note(
@@ -1186,15 +1203,16 @@ namespace SamDoguham
                 "· 도구를 오른쪽 클릭하면 다른 탭으로 옮기거나 이름을 바꿀 수 있어요.\n" +
                 "· 탭을 오른쪽 클릭하면 탭 이름 바꾸기·순서·삭제, [+ 탭]으로 새 탭 만들기. (모두 내 컴퓨터에만 적용)\n" +
                 "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n" +
-                "· 샘 도구함 새 버전이 나오면 위쪽에 알림 줄이 떠요. [지금 업데이트]를 누르면 스스로 바꾸고 다시 켜져요.\n\n" +
+                "· 샘 도구함 새 버전이 나오면 위쪽에 알림 줄이 떠요. [지금 업데이트]를 누르면 스스로 바꾸고 다시 켜져요.\n" +
+                "· [설정]에서 우리 학교와 글꼴을 고르고 AI API 키를 넣을 수 있어요. 키는 이 컴퓨터에만 암호화해서 저장돼요.\n\n" +
                 "■ '알 수 없는 게시자' 경고가 뜨면\n" +
                 "개인이 만든 무료 프로그램이라 윈도우가 처음 보는 프로그램으로 알려 주는 거예요.\n" +
                 "[추가 정보] → [실행]을 누르면 됩니다. 학교 PC에서 막히면 보안 설정을 바꾸지 말고 정보 담당 선생님께 문의해 주세요.\n\n" +
                 "■ 내 자료가 저장되는 곳\n" + Store.Root + "\n\n" +
-                "(샘 도구함 " + SelfUpdate.CurrentText + " · 글꼴: " + (Theme.JuaLoaded ? "주아체" : "기본 글꼴") + ")");
+                "(샘 도구함 " + SelfUpdate.CurrentText + " · 글꼴: " + Theme.FontName + ")");
         }
 
-        private static string Friendly(Exception ex, string fallback)
+        internal static string Friendly(Exception ex, string fallback)
         {
             switch (ex)
             {

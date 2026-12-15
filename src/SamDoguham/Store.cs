@@ -13,7 +13,9 @@ namespace SamDoguham
     /// <summary>
     /// 파일 저장·읽기 담당.
     /// 모든 개인 자료는 %LOCALAPPDATA%\SamDoguham 폴더에 저장된다.
-    ///   settings.json        내 설정 (내 목록, 숨긴 도구, 순서, 수업 자료 폴더)
+    ///   settings.json        내 설정 (내 목록, 숨긴 도구, 순서, 수업 자료 폴더, 우리 학교)
+    ///   keys.json            API 키 (암호화, KeyVault.cs)
+    ///   theme.json, Fonts\    고른 글꼴 (다른 도구도 읽음, AppFont.cs)
     ///   catalog-cache.json   마지막으로 받은 도구 목록 (인터넷이 끊겨도 켜지게)
     ///   release-cache.json   최신 버전 확인 결과 (6시간 동안 다시 씀)
     ///   Apps\도구id\          내려받은 도구들
@@ -67,6 +69,8 @@ namespace SamDoguham
                 s.NameOf = s.NameOf ?? new Dictionary<string, string>();
                 s.Tabs = (s.Tabs ?? new List<TabDef>()).Where(x => x != null && !string.IsNullOrEmpty(x.Id)).ToList();
                 if (string.IsNullOrEmpty(s.LessonTab)) s.LessonTab = "lesson";
+                if (s.School != null && !s.School.IsValid()) s.School = null;
+                if (s.School != null) { s.School.Address = s.School.Address ?? ""; s.School.Region = s.School.Region ?? ""; }
                 return s;
             }
             catch (Exception)

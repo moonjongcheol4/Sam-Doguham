@@ -18,7 +18,7 @@ namespace SamDoguham
                 int result = -1;
                 int width = f.LogicalToDeviceUnits(440);
 
-                var text = new Label
+                var text = new SmoothLabel
                 {
                     Text = message,
                     AutoSize = true,
@@ -62,7 +62,7 @@ namespace SamDoguham
             using (var f = NewForm("샘 도구함"))
             {
                 string result = null;
-                var label = new Label { Text = question, AutoSize = true, Font = Theme.Body(11), ForeColor = Theme.Text, Margin = new Padding(0, 0, 0, 8) };
+                var label = new SmoothLabel { Text = question, AutoSize = true, Font = Theme.Body(11), ForeColor = Theme.Text, Margin = new Padding(0, 0, 0, 8) };
                 var box = new TextBox { Text = initial ?? "", Width = f.LogicalToDeviceUnits(340), Font = Theme.Plain(11), MaxLength = 40 };
                 var row = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
                 var cancel = Theme.FlatButton("취소");
@@ -111,7 +111,7 @@ namespace SamDoguham
         {
             if (e.Item is ToolStripSeparator) return;
             var color = e.Item.Enabled ? Theme.Text : Theme.SubText;
-            Theme.DrawTitleText(e.Graphics, e.Text, e.TextFont.SizeInPoints, e.TextRectangle, color, StringAlignment.Near);
+            Theme.DrawText(e.Graphics, e.Text, Theme.Current, e.TextFont.SizeInPoints, false, e.TextRectangle, color, StringAlignment.Near);
         }
 
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)

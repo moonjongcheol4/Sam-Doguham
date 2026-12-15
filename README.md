@@ -7,6 +7,7 @@
 - 샘 도구함 자신도 새 버전이 나오면 알림 줄에서 **[지금 업데이트]** 한 번으로 바꾸고 다시 켜기
 - **내 목록**: 자주 쓰는 사이트·파일·폴더를 직접 추가 (내 컴퓨터에만 저장)
 - **내 수업 자료**: HTML 수업 자료 폴더를 연결하면 학년·단원 폴더별로 보여 주고 한 번 클릭으로 열기
+- **설정**: 우리 학교 고르기, 글꼴 고르기(4가지), AI API 키를 한곳에 저장
 - 받은 파일은 GitHub에 올라간 파일과 똑같은지 확인값(SHA-256)으로 검사한 뒤 설치
 
 ## 다운로드
@@ -41,9 +42,9 @@
 
 ## 샘 도구함 새 버전 내기 (운영자용)
 
-1. `src/SamDoguham/SamDoguham.csproj`의 `<Version>` 숫자를 올립니다. (예: 1.0.5 → 1.0.6)
+1. `src/SamDoguham/SamDoguham.csproj`의 `<Version>` 숫자를 올립니다. (예: 1.0.6 → 1.0.7)
 2. `.\build.ps1`로 빌드합니다.
-3. Releases에 **같은 숫자의 태그**(`v1.0.6`)로 `dist\SamDoguham.exe`를 올립니다. 파일 이름은 꼭 `SamDoguham.exe`.
+3. Releases에 **같은 숫자의 태그**(`v1.0.7`)로 `dist\SamDoguham.exe`를 올립니다. 파일 이름은 꼭 `SamDoguham.exe`.
 
 숫자를 안 올린 exe를 배포하면, 받는 쪽 샘 도구함이 알아채고 업데이트를 멈춥니다.
 
@@ -55,8 +56,35 @@
 
 ## 내 자료가 저장되는 곳
 
-`%LOCALAPPDATA%\SamDoguham\` — 내 설정, 마지막 도구 목록, 설치한 도구(`Apps`). 런처 exe를 새 버전으로 바꿔도 그대로 남습니다.
+`%LOCALAPPDATA%\SamDoguham\` — 내 설정(`settings.json`), API 키(`keys.json`), 마지막 도구 목록, 설치한 도구(`Apps`). 런처 exe를 새 버전으로 바꿔도 그대로 남습니다.
+
+API 키는 윈도우 암호화(DPAPI)로 잠가서 저장합니다. 이 컴퓨터의 같은 윈도우 사용자만 풀 수 있고, 다른 컴퓨터로 파일을 복사해도 열리지 않습니다. 키는 그 키를 발급한 회사에 연결을 확인할 때만 보냅니다.
+
+## 다른 프로그램에서 API 키 같이 쓰기 (개발용)
+
+`%LOCALAPPDATA%\SamDoguham\keys.json`의 `keys_enc`를 읽습니다. 값의 모양(`dpapi:` + base64)이 품의 도우미의 `keys_enc`와 같아서, 품의 도우미 `settings.py`의 `decrypt_key()`로 그대로 풀 수 있습니다. **읽기만 하고, 고치는 것은 샘 도구함에 맡깁니다.**
+
+| 이름 | 회사 |
+|---|---|
+| `gemini` `groq` `mistral` `openrouter` `anthropic` `openai` | AI 회사 (품의 도우미와 같은 이름) |
+| `neis` | 나이스 교육정보 개방 포털 인증키 |
+
+우리 학교는 `settings.json`의 `School`에 있습니다. (`OfficeCode` 교육청 코드, `Code` 학교 코드, `Name` 이름)
+
+## 다른 프로그램이 글꼴 따라 하기 (개발용)
+
+고른 글꼴은 `%LOCALAPPDATA%\SamDoguham\theme.json`에 있습니다. 켤 때 한 번 읽어서 쓰고, 파일이 없으면(샘 도구함을 안 쓰는 사람) 원래 글꼴을 씁니다.
+
+```json
+{ "schemaVersion": 1, "font": "pretendard", "fontFile": "…\\Fonts\\Pretendard-Regular.ttf", "fontFileBold": "…\\Fonts\\Pretendard-Bold.ttf" }
+```
+
+`font`는 `pretendard` `nanumgothic` `gowundodum` `jua` 중 하나, `fontFileBold`는 굵은 글꼴이 없으면 빈 글자입니다.
+- Python(PySide6): `QFontDatabase.addApplicationFont(fontFile)`
+- C#: `PrivateFontCollection.AddFontFile(fontFile)`
+
+**나이스 인증키는 프로그램이나 저장소에 넣어 배포하지 않습니다.** 포털 이용약관상 남에게 주거나 같이 쓸 수 없어서, 쓰는 사람이 각자 받아 설정에 넣습니다.
 
 ## 라이선스
 
-MIT License. 글꼴 [주아체(Jua)](https://fonts.google.com/specimen/Jua)는 SIL Open Font License 1.1을 따릅니다 (`src/SamDoguham/Assets/OFL.txt`).
+MIT License. 글꼴 [프리텐다드](https://github.com/orioncactus/pretendard), [나눔고딕](https://fonts.google.com/specimen/Nanum+Gothic), [고운돋움](https://fonts.google.com/specimen/Gowun+Dodum), [주아체](https://fonts.google.com/specimen/Jua)는 모두 SIL Open Font License 1.1을 따릅니다 (`src/SamDoguham/Assets/OFL*.txt`).

@@ -104,6 +104,9 @@ namespace SamDoguham
             }
         }
 
+        /// <summary>글꼴을 바꾼 뒤처럼, 지금 샘 도구함을 그대로 다시 켠다. 부른 쪽에서 창을 닫는다.</summary>
+        public static void Restart() => Start(Application.ExecutablePath);
+
         private static void Start(string exe)
         {
             using (Process.Start(new ProcessStartInfo(exe, RestartFlag)

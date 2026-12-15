@@ -117,27 +117,25 @@ namespace SamDoguham
                 Theme.DrawIcon(g, iconBox, ToolColor, Icon, Faded);
             }
 
-            // 이름 (주아체)
+            // 이름
             var nameRect = new RectangleF(6 * s, 80 * s, Width - 12 * s, 26 * s);
             Theme.DrawTitleText(g, Title, 12f, nameRect, Faded ? Theme.SubText : Theme.Text);
 
             // 상태 한 줄 (업데이트 있음이면 색 띠)
             if (!string.IsNullOrEmpty(Status))
             {
-                using (var f = Theme.Body(8.5f))
+                g.TextRenderingHint = Theme.TextHint;
+                float textWidth;
+                using (var f = Theme.Body(8.5f)) textWidth = g.MeasureString(Status, f).Width;
+                int w = Math.Min((int)textWidth + (int)(14 * s), Width - (int)(12 * s));
+                var chip = new Rectangle((Width - w) / 2, (int)(110 * s), w, (int)(22 * s));
+                if (Highlight)
                 {
-                    var size = TextRenderer.MeasureText(g, Status, f);
-                    int w = Math.Min(size.Width + (int)(14 * s), Width - (int)(12 * s));
-                    var chip = new Rectangle((Width - w) / 2, (int)(110 * s), w, (int)(22 * s));
-                    if (Highlight)
-                    {
-                        using (var path = Theme.Rounded(chip, 11 * s))
-                        using (var b = new SolidBrush(Theme.NoticeSoft))
-                            g.FillPath(b, path);
-                    }
-                    TextRenderer.DrawText(g, Status, f, chip, Highlight ? Theme.Notice : Theme.SubText,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                    using (var path = Theme.Rounded(chip, 11 * s))
+                    using (var b = new SolidBrush(Theme.NoticeSoft))
+                        g.FillPath(b, path);
                 }
+                Theme.DrawText(g, Status, Theme.Current, 8.5f, false, chip, Highlight ? Theme.Notice : Theme.SubText, StringAlignment.Center);
             }
         }
     }

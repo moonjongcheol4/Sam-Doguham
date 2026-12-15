@@ -26,7 +26,7 @@ namespace SamDoguham
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
                 Application.EnableVisualStyles();
-                // true: 글자를 그림 그리기 방식(GDI+)으로 그려서, exe 안에 넣은 주아체가 모든 글자에 보이게 한다
+                // true: 글자를 그림 그리기 방식(GDI+)으로 그려서, exe 안에 넣은 글꼴이 모든 글자에 보이게 한다
                 Application.SetCompatibleTextRenderingDefault(true);
                 Theme.LoadFonts();
                 Application.Run(new MainForm());
