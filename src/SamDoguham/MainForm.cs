@@ -1,0 +1,1133 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace SamDoguham
+{
+    /// <summary>
+    /// 샘 도구함 메인 화면.
+    ///  ┌ 머리줄: 제목 · [새로 확인] [목록 편집] [도움말]
+    ///  ├ 탭: 업무 도구 | 수업 도구 | 내 목록 | + 탭   (탭은 사용자가 이름·순서·추가·삭제 가능)
+    ///  ├ 본문 (탭마다 다른 화면)
+    ///  └ 상태 표시줄
+    /// 1.1의 달력·급식, 1.2의 부서 업무 칸은 _calendarSlot, _lunchSlot에 들어갈 예정 (지금은 숨김).
+    /// </summary>
+    public class MainForm : Form
+    {
+        // ── 화면 부품 ──
+        private readonly Panel _body = new Panel { Dock = DockStyle.Fill };
+        private readonly FlowLayoutPanel _tabBar = new FlowLayoutPanel { Dock = DockStyle.Top, WrapContents = false, AutoScroll = false };
+        private readonly Dictionary<string, FlowLayoutPanel> _areas = new Dictionary<string, FlowLayoutPanel>(); // 탭 id → 타일 칸
+        private readonly Dictionary<string, Control> _pages = new Dictionary<string, Control>();          // 탭 id → 화면
+        private readonly Panel _calendarSlot = new Panel { Dock = DockStyle.Fill, Visible = false }; // 1.1 달력·1.2 부서 업무 자리
+        private readonly Panel _lunchSlot = new Panel { Dock = DockStyle.Fill, Visible = false };    // 1.1 급식 자리
+        private Panel _lessonSection;                       // "내 수업 자료" 묶음 (지정한 탭에 붙음)
+        private readonly TreeView _lessonTree = new TreeView();
+        private readonly Label _lessonInfo = new Label();
+        private readonly Label _status = new Label();
+        private Button _refreshButton, _editButton;
+        private readonly ToolTip _tips = new ToolTip();
+
+        // ── 자료 ──
+        private Catalog _catalog;
+        private UserSettings _settings;
+        private ReleaseCache _releases;
+        private bool _busy;      // 확인·설치 중
+        private bool _editing;   // 목록 편집 중
+        private string _tab;     // 지금 보고 있는 탭 id
+        private CancellationTokenSource _lessonScan;
+
+        public MainForm()
+        {
+            Text = "샘 도구함";
+            Font = Theme.Body(10);
+            BackColor = Theme.Back;
+            ForeColor = Theme.Text;
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(Px(940), Px(660));
+            MinimumSize = new Size(Px(640), Px(480));
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+
+            _settings = Store.LoadSettings(out string warning);
+            _catalog = Store.InitialCatalog();
+            _releases = Store.LoadReleaseCache();
+            EnsureTabs();
+
+            BuildLayout();
+            RebuildTabs();
+
+            Shown += async (s, e) =>
+            {
+                if (warning != null) Note(warning);
+                _ = ScanLessonsAsync();
+                await RefreshAsync(force: false);
+            };
+            FormClosing += (s, e) =>
+            {
+                if (_busy && _installing)
+                {
+                    e.Cancel = true;
+                    Note("도구를 내려받는 중입니다. 끝난 뒤에 닫아 주세요.");
+                }
+            };
+        }
+
+        private int Px(int n) => LogicalToDeviceUnits(n);
+
+        // ════════════════════════════════════════════════════════
+        //  탭 목록 (이름·순서·추가·삭제를 사용자가 마음대로)
+        // ════════════════════════════════════════════════════════
+
+        /// <summary>처음 켰을 때 기본 탭 세 개를 만든다.</summary>
+        private void EnsureTabs()
+        {
+            if (_settings.Tabs.Count > 0) return;
+            _settings.Tabs.Add(new TabDef { Id = "work", Name = "업무 도구" });
+            _settings.Tabs.Add(new TabDef { Id = "lesson", Name = "수업 도구" });
+            _settings.Tabs.Add(new TabDef { Id = "mine", Name = "내 목록" });
+        }
+
+        private bool HasTab(string id) => _settings.Tabs.Any(x => x.Id == id);
+        private string FirstTab => _settings.Tabs[0].Id;
+
+        /// <summary>도구가 실제로 보일 탭 (내가 옮긴 탭 → 원래 탭 → 그 탭을 지웠으면 첫 탭)</summary>
+        private string TabOf(ToolSpec t)
+        {
+            if (_settings.TabOf.TryGetValue(t.Id, out var mine) && HasTab(mine)) return mine;
+            return HasTab(t.Tab) ? t.Tab : FirstTab;
+        }
+
+        private string TabOf(Shortcut sc)
+        {
+            string id = string.IsNullOrEmpty(sc.Tab) ? "mine" : sc.Tab;
+            return HasTab(id) ? id : _settings.Tabs.Last().Id;
+        }
+
+        private string NameOf(ToolSpec t) =>
+            _settings.NameOf.TryGetValue(t.Id, out var name) && !string.IsNullOrWhiteSpace(name) ? name : t.Name;
+
+        /// <summary>탭이 바뀌면 탭 줄과 화면을 새로 만든다.</summary>
+        private void RebuildTabs()
+        {
+            _tabBar.SuspendLayout();
+            while (_tabBar.Controls.Count > 0) _tabBar.Controls[0].Dispose();
+            foreach (var def in _settings.Tabs)
+            {
+                var tab = def;
+                var label = new Label
+                {
+                    Text = tab.Name, AutoSize = false, Height = Px(42), TextAlign = ContentAlignment.MiddleCenter,
+                    Font = Theme.Title(13f), Cursor = Cursors.Hand, Margin = new Padding(0), Tag = tab.Id
+                };
+                label.Width = Math.Max(Px(96), TextRenderer.MeasureText(tab.Name, label.Font).Width + Px(36));
+                label.MouseUp += (s, e) =>
+                {
+                    if (e.Button == MouseButtons.Left) SelectTab(tab.Id);
+                    else if (e.Button == MouseButtons.Right) TabMenu(tab).Show(label, e.Location);
+                };
+                label.Paint += (s, e) =>
+                {
+                    if (_tab != tab.Id) return;
+                    using (var b = new SolidBrush(Theme.Accent))
+                        e.Graphics.FillRectangle(b, Px(16), label.Height - Px(3), label.Width - Px(32), Px(3));
+                };
+                _tips.SetToolTip(label, "끌어서 순서 바꾸기 · 오른쪽 클릭: 이름 바꾸기·삭제");
+                MakeTabDraggable(label, tab);
+                _tabBar.Controls.Add(label);
+            }
+            var add = new Label
+            {
+                Text = "+ 탭", AutoSize = false, Size = new Size(Px(64), Px(42)), TextAlign = ContentAlignment.MiddleCenter,
+                Font = Theme.Title(12f), ForeColor = Theme.SubText, Cursor = Cursors.Hand, Margin = new Padding(0)
+            };
+            add.Click += (s, e) => AddTab();
+            _tips.SetToolTip(add, "새 탭 만들기");
+            _tabBar.Controls.Add(add);
+            _tabBar.ResumeLayout();
+
+            BuildPages();
+            if (_tab == null || !HasTab(_tab)) _tab = FirstTab;
+            SelectTab(_tab);
+            RenderAll();
+        }
+
+        private ContextMenuStrip TabMenu(TabDef tab)
+        {
+            var m = Theme.NewMenu();
+            m.Items.Add("이름 바꾸기", null, (s, e) =>
+            {
+                string name = Dialogs.Input(this, "탭 이름을 적어 주세요.", tab.Name);
+                if (name == null) return;
+                tab.Name = name;
+                SaveTabs();
+            });
+            m.Items.Add("◀ 왼쪽으로", null, (s, e) => MoveTab(tab, -1));
+            m.Items.Add("▶ 오른쪽으로", null, (s, e) => MoveTab(tab, +1));
+            m.Items.Add("여기에 바로가기 추가", null, (s, e) => AddShortcut(tab.Id));
+            if (_settings.LessonTab != tab.Id)
+                m.Items.Add("'내 수업 자료'를 이 탭에 보이기", null, (s, e) => { _settings.LessonTab = tab.Id; SaveTabs(); });
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add("탭 삭제", null, (s, e) => DeleteTab(tab));
+            return m;
+        }
+
+        private void AddTab()
+        {
+            string name = Dialogs.Input(this, "새 탭 이름을 적어 주세요. (예: 담임 업무)", "");
+            if (name == null) return;
+            var tab = new TabDef { Id = "t" + DateTime.Now.Ticks.ToString(), Name = name };
+            _settings.Tabs.Add(tab);
+            _tab = tab.Id;
+            SaveTabs();
+            _status.Text = $"'{name}' 탭을 만들었어요. 도구를 오른쪽 클릭 → [다른 탭으로 옮기기]로 넣을 수 있어요.";
+        }
+
+        private void MoveTab(TabDef tab, int delta)
+        {
+            int i = _settings.Tabs.IndexOf(tab), j = i + delta;
+            if (i < 0 || j < 0 || j >= _settings.Tabs.Count) return;
+            _settings.Tabs[i] = _settings.Tabs[j];
+            _settings.Tabs[j] = tab;
+            SaveTabs();
+        }
+
+        private void DeleteTab(TabDef tab)
+        {
+            if (_settings.Tabs.Count <= 1) { Note("탭은 하나 이상 있어야 해요."); return; }
+            if (!Confirm($"'{tab.Name}' 탭을 지울까요?\n안에 있던 도구와 바로가기는 지워지지 않고 다른 탭으로 옮겨져요.")) return;
+            _settings.Tabs.Remove(tab);
+            // 이 탭으로 옮겨 둔 기록은 지운다 → 도구는 원래 탭(없으면 첫 탭)으로 돌아감
+            foreach (var key in _settings.TabOf.Where(p => p.Value == tab.Id).Select(p => p.Key).ToList())
+                _settings.TabOf.Remove(key);
+            foreach (var sc in _settings.Shortcuts.Where(x => TabOf(x) == tab.Id || x.Tab == tab.Id))
+                sc.Tab = _settings.Tabs.Last().Id;
+            if (_settings.LessonTab == tab.Id) _settings.LessonTab = FirstTab;
+            if (_tab == tab.Id) _tab = FirstTab;
+            SaveTabs();
+        }
+
+        private void SaveTabs()
+        {
+            if (SaveSettingsQuiet()) RebuildTabs();
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  화면 만들기
+        // ════════════════════════════════════════════════════════
+
+        private void BuildLayout()
+        {
+            _body.Padding = new Padding(Px(18), Px(8), Px(18), Px(4));
+            _tabBar.Height = Px(44);
+            _tabBar.Padding = new Padding(Px(14), 0, 0, 0);
+            _lessonSection = BuildLessonSection();
+
+            // 상태 표시줄
+            _status.Dock = DockStyle.Bottom;
+            _status.Height = Px(30);
+            _status.Padding = new Padding(Px(20), 0, Px(20), 0);
+            _status.TextAlign = ContentAlignment.MiddleLeft;
+            _status.ForeColor = Theme.SubText;
+            _status.Font = Theme.Body(9.5f);
+            _status.AutoEllipsis = true;
+
+            var line = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.Border };
+
+            // 머리줄
+            var header = new Panel { Dock = DockStyle.Top, Height = Px(64), Padding = new Padding(Px(22), Px(12), Px(18), 0) };
+            var title = new Label { Text = "샘 도구함", AutoSize = true, Font = Theme.Title(20), ForeColor = Theme.Text, Dock = DockStyle.Left };
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, Padding = new Padding(0, Px(6), 0, 0) };
+            _refreshButton = Theme.FlatButton("새로 확인");
+            _refreshButton.Click += async (s, e) => await RefreshAsync(force: true);
+            _editButton = Theme.FlatButton("목록 편집");
+            _editButton.Click += (s, e) => ToggleEdit();
+            var help = Theme.FlatButton("도움말");
+            help.Click += (s, e) => ShowHelp();
+            buttons.Controls.AddRange(new Control[] { _refreshButton, _editButton, help });
+            header.Controls.Add(buttons);
+            header.Controls.Add(title);
+
+            // 나중에 추가한 것이 바깥쪽에 붙는다 → 머리줄이 맨 위
+            Controls.Add(_body);
+            Controls.Add(_status);
+            Controls.Add(line);
+            Controls.Add(_tabBar);
+            Controls.Add(header);
+        }
+
+        /// <summary>탭마다 화면을 만든다. 첫 탭에는 (1.1) 달력·급식 자리, 지정한 탭에는 "내 수업 자료"가 붙는다.</summary>
+        private void BuildPages()
+        {
+            _body.SuspendLayout();
+            _lessonSection.Parent = null;
+            _calendarSlot.Parent = null;
+            _lunchSlot.Parent = null;
+            foreach (var p in _pages.Values) p.Dispose();
+            _pages.Clear();
+            _areas.Clear();
+
+            string lessonTab = HasTab(_settings.LessonTab) ? _settings.LessonTab : FirstTab;
+            foreach (var def in _settings.Tabs)
+            {
+                var area = TileArea();
+                _areas[def.Id] = area;
+
+                Control content;
+                if (def.Id == lessonTab)
+                {
+                    var holder = new Panel { Dock = DockStyle.Fill };
+                    area.Dock = DockStyle.Top;
+                    area.AutoSize = true;
+                    area.AutoScroll = false;
+                    holder.Controls.Add(_lessonSection);
+                    holder.Controls.Add(area);
+                    content = holder;
+                }
+                else content = area;
+
+                Control page = content;
+                if (def.Id == FirstTab)
+                {
+                    // 왼쪽: 도구 / 오른쪽: (1.1) 달력 / 왼쪽 아래: (1.1) 급식
+                    var grid = new TableLayoutPanel { ColumnCount = 2, RowCount = 2 };
+                    grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                    grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));   // 1.1에서 달력 너비로 바꿈
+                    grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+                    grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));         // 1.1에서 급식 높이로 바꿈
+                    content.Dock = DockStyle.Fill;
+                    grid.Controls.Add(content, 0, 0);
+                    grid.Controls.Add(_lunchSlot, 0, 1);
+                    grid.Controls.Add(_calendarSlot, 1, 0);
+                    grid.SetRowSpan(_calendarSlot, 2);
+                    page = grid;
+                }
+                page.Dock = DockStyle.Fill;
+                page.Visible = false;
+                _pages[def.Id] = page;
+                _body.Controls.Add(page);
+            }
+            _body.ResumeLayout();
+        }
+
+        private Panel BuildLessonSection()
+        {
+            var section = new Panel { Dock = DockStyle.Fill };
+
+            var head = new Panel { Dock = DockStyle.Top, Height = Px(46), Padding = new Padding(Px(6), Px(12), 0, 0) };
+            var caption = new Label { Text = "내 수업 자료", Font = Theme.Title(14), AutoSize = true, Dock = DockStyle.Left };
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(Px(10), 0, 0, 0) };
+            var connect = Theme.FlatButton("폴더 연결", true);
+            connect.Click += async (s, e) => await ChooseLessonFolderAsync();
+            var reload = Theme.FlatButton("다시 읽기");
+            reload.Click += async (s, e) => await ScanLessonsAsync();
+            var openFolder = Theme.FlatButton("폴더 열기");
+            openFolder.Click += (s, e) => { if (_settings.LessonFolder.Length > 0) OpenTarget(_settings.LessonFolder); };
+            var disconnect = Theme.FlatButton("연결 해제");
+            disconnect.Click += async (s, e) =>
+            {
+                if (_settings.LessonFolder.Length == 0) return;
+                _settings.LessonFolder = "";
+                if (SaveSettings()) await ScanLessonsAsync();
+            };
+            bar.Controls.AddRange(new Control[] { connect, reload, openFolder, disconnect });
+            head.Controls.Add(bar);
+            head.Controls.Add(caption);
+
+            _lessonInfo.Dock = DockStyle.Top;
+            _lessonInfo.Height = Px(26);
+            _lessonInfo.ForeColor = Theme.SubText;
+            _lessonInfo.Padding = new Padding(Px(8), 0, 0, 0);
+            _lessonInfo.TextAlign = ContentAlignment.MiddleLeft;
+            _lessonInfo.AutoEllipsis = true;
+
+            var treeBox = new Panel { Dock = DockStyle.Fill, Padding = new Padding(1), BackColor = Theme.Border };
+            _lessonTree.Dock = DockStyle.Fill;
+            _lessonTree.BorderStyle = BorderStyle.None;
+            _lessonTree.BackColor = Theme.Surface;
+            _lessonTree.ForeColor = Theme.Text;
+            _lessonTree.Font = Theme.Plain(10.5f); // 윈도우가 직접 그리는 칸이라 맑은 고딕
+            _lessonTree.ItemHeight = Px(28);
+            _lessonTree.ShowNodeToolTips = true;
+            _lessonTree.HotTracking = true;
+            _lessonTree.NodeMouseClick += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Left && e.Node.Tag is string path) OpenTarget(path);
+            };
+            _lessonTree.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter && _lessonTree.SelectedNode?.Tag is string path) { e.SuppressKeyPress = true; OpenTarget(path); }
+            };
+            treeBox.Controls.Add(_lessonTree);
+
+            section.Controls.Add(treeBox);
+            section.Controls.Add(_lessonInfo);
+            section.Controls.Add(head);
+            return section;
+        }
+
+        private static FlowLayoutPanel TileArea() => new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoScroll = true, WrapContents = true, Padding = new Padding(0, 6, 0, 6)
+        };
+
+        private void SelectTab(string id)
+        {
+            _tab = id;
+            foreach (var p in _pages) p.Value.Visible = p.Key == id;
+            foreach (Control c in _tabBar.Controls)
+            {
+                if (!(c.Tag is string tabId)) continue;
+                c.ForeColor = tabId == id ? Theme.Accent : Theme.SubText;
+                c.Invalidate();
+            }
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  타일 그리기
+        // ════════════════════════════════════════════════════════
+
+        private void RenderAll()
+        {
+            foreach (var def in _settings.Tabs)
+                if (_areas.TryGetValue(def.Id, out var area)) RenderTab(area, def.Id);
+        }
+
+        private static void Replace(FlowLayoutPanel area, IEnumerable<Control> items)
+        {
+            area.SuspendLayout();
+            while (area.Controls.Count > 0) area.Controls[0].Dispose();
+            foreach (var c in items) area.Controls.Add(c);
+            area.ResumeLayout();
+        }
+
+        /// <summary>내 순서 설정을 반영한 공식 도구 목록</summary>
+        private List<ToolSpec> OrderedTools()
+        {
+            var byId = _catalog.Tools.ToDictionary(t => t.Id);
+            return _settings.Order.Concat(_catalog.Tools.Select(t => t.Id))
+                .Where(byId.ContainsKey).Distinct().Select(id => byId[id]).ToList();
+        }
+
+        /// <summary>탭 하나 그리기: 공식 도구 → 내 바로가기 → [추가하기]</summary>
+        private void RenderTab(FlowLayoutPanel area, string tabId)
+        {
+            var tiles = new List<Control>();
+            foreach (var t in OrderedTools().Where(x => TabOf(x) == tabId))
+            {
+                bool hidden = _settings.Hidden.Contains(t.Id);
+                if (hidden && !_editing) continue;
+
+                var tile = new Tile { Title = NameOf(t), ToolColor = t.Color, Icon = t.Icon };
+                tile.FitSize();
+                DescribeTile(tile, t);
+                var tool = t;
+                if (_editing)
+                {
+                    tile.Faded = hidden;
+                    tile.Status = hidden ? "숨김" : "누르면 편집 메뉴";
+                    tile.Highlight = false;
+                    tile.Activate += (s, e) => EditMenu(tool).Show(tile, new Point(tile.Width / 2, tile.Height / 2));
+                }
+                else
+                {
+                    tile.Activate += async (s, e) => await ActivateToolAsync(tool);
+                    tile.Menu = ToolMenu(tool);
+                }
+                if (!string.IsNullOrEmpty(t.Desc)) _tips.SetToolTip(tile, t.Desc);
+                MakeDraggable(tile, "tool:" + t.Id, tabId);
+                tiles.Add(tile);
+            }
+
+            foreach (var sc in _settings.Shortcuts.Where(x => TabOf(x) == tabId))
+            {
+                bool web = Store.IsWeb(sc.Target);
+                bool isFolder = !web && Directory.Exists(sc.Target);
+                string ext = web ? "" : Path.GetExtension(sc.Target).ToLowerInvariant();
+                string icon = web ? "web" : isFolder ? "folder" : (ext == ".html" || ext == ".htm") ? "slides" : "file";
+                var tile = new Tile { Title = sc.Name, ToolColor = sc.Color, Icon = icon, Status = web ? "웹" : isFolder ? "폴더" : "파일" };
+                tile.FitSize();
+                var shortcut = sc;
+                if (_editing) tile.Activate += (s, e) => ShortcutMenu(shortcut).Show(tile, new Point(tile.Width / 2, tile.Height / 2));
+                else tile.Activate += (s, e) => OpenTarget(shortcut.Target);
+                tile.Menu = ShortcutMenu(shortcut);
+                _tips.SetToolTip(tile, sc.Target);
+                MakeDraggable(tile, "sc:" + _settings.Shortcuts.IndexOf(sc), tabId);
+                tiles.Add(tile);
+            }
+
+            var add = new Tile { Title = "추가하기", Status = "사이트·파일·폴더", IsAddButton = true };
+            add.FitSize();
+            add.Activate += (s, e) => AddShortcut(tabId);
+            MakeDropTarget(add, tabId);
+            tiles.Add(add);
+            Replace(area, tiles);
+            MakeDropTarget(area, tabId);
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  끌어서 옮기기 (타일 순서, 다른 탭으로, 탭 순서)
+        // ════════════════════════════════════════════════════════
+
+        private void MakeDraggable(Tile tile, string key, string tabId)
+        {
+            tile.DragKey = key;
+            tile.DragStart += (s, e) => tile.DoDragDrop(key, DragDropEffects.Move);
+            MakeDropTarget(tile, tabId);
+        }
+
+        /// <summary>이 칸 위에 타일을 놓을 수 있게 한다. (타일 위에 놓으면 그 앞으로 들어감)</summary>
+        private void MakeDropTarget(Control c, string tabId)
+        {
+            if (c.AllowDrop) return;
+            c.AllowDrop = true;
+            c.DragOver += (s, e) =>
+            {
+                string key = DragText(e);
+                e.Effect = key != null && (key.StartsWith("tool:") || key.StartsWith("sc:")) ? DragDropEffects.Move : DragDropEffects.None;
+            };
+            c.DragDrop += (s, e) =>
+            {
+                string key = DragText(e);
+                if (key == null) return;
+                string before = (c as Tile)?.DragKey;   // 놓은 자리의 타일 (없으면 맨 뒤)
+                BeginInvoke(new Action(() => DropItem(key, tabId, before)));
+            };
+        }
+
+        private static string DragText(DragEventArgs e) =>
+            e.Data != null && e.Data.GetDataPresent(DataFormats.Text) ? e.Data.GetData(DataFormats.Text) as string : null;
+
+        /// <summary>끌어 온 도구·바로가기를 tabId 탭의 before 타일 앞(없으면 맨 뒤)으로 옮긴다.</summary>
+        private void DropItem(string key, string tabId, string before)
+        {
+            if (key == before) return;
+            if (key.StartsWith("tool:"))
+            {
+                var tool = _catalog.Tools.FirstOrDefault(x => "tool:" + x.Id == key);
+                if (tool == null) return;
+                if (tool.Tab == tabId) _settings.TabOf.Remove(tool.Id); else _settings.TabOf[tool.Id] = tabId;
+
+                var order = OrderedTools().Select(x => x.Id).ToList();
+                order.Remove(tool.Id);
+                int at = before != null && before.StartsWith("tool:") ? order.IndexOf(before.Substring(5)) : -1;
+                if (at < 0)
+                {
+                    // 그 탭 도구들의 맨 뒤
+                    int last = order.FindLastIndex(id => _catalog.Tools.Any(x => x.Id == id && TabOf(x) == tabId));
+                    at = last + 1;
+                }
+                order.Insert(at, tool.Id);
+                var known = new HashSet<string>(order);
+                _settings.Order = order.Concat(_settings.Order.Where(id => !known.Contains(id))).ToList();
+            }
+            else if (key.StartsWith("sc:") && int.TryParse(key.Substring(3), out int index) && index >= 0 && index < _settings.Shortcuts.Count)
+            {
+                var sc = _settings.Shortcuts[index];
+                Shortcut target = null;
+                if (before != null && before.StartsWith("sc:") && int.TryParse(before.Substring(3), out int ti) && ti >= 0 && ti < _settings.Shortcuts.Count)
+                    target = _settings.Shortcuts[ti];
+                sc.Tab = tabId;
+                _settings.Shortcuts.Remove(sc);
+                int at = target != null ? _settings.Shortcuts.IndexOf(target) : _settings.Shortcuts.Count;
+                _settings.Shortcuts.Insert(at, sc);
+            }
+            else return;
+            SaveSettings();
+        }
+
+        /// <summary>탭 이름표: 끌어서 탭 순서 바꾸기 + 타일을 놓으면 그 탭으로 옮기기</summary>
+        private void MakeTabDraggable(Label label, TabDef tab)
+        {
+            Point down = Point.Empty;
+            bool pressed = false;
+            label.MouseDown += (s, e) => { pressed = e.Button == MouseButtons.Left; down = e.Location; };
+            label.MouseMove += (s, e) =>
+            {
+                if (!pressed || e.Button != MouseButtons.Left) return;
+                var size = SystemInformation.DragSize;
+                if (Math.Abs(e.X - down.X) > size.Width || Math.Abs(e.Y - down.Y) > size.Height)
+                {
+                    pressed = false;
+                    label.DoDragDrop("tab:" + tab.Id, DragDropEffects.Move);
+                }
+            };
+            label.AllowDrop = true;
+            label.DragOver += (s, e) => e.Effect = DragText(e) != null ? DragDropEffects.Move : DragDropEffects.None;
+            label.DragEnter += (s, e) =>
+            {
+                // 타일을 끌고 탭 위에 올리면 그 탭 화면을 보여 준다
+                string key = DragText(e);
+                if (key != null && !key.StartsWith("tab:")) SelectTab(tab.Id);
+            };
+            label.DragDrop += (s, e) =>
+            {
+                string key = DragText(e);
+                if (key == null) return;
+                BeginInvoke(new Action(() =>
+                {
+                    if (key.StartsWith("tab:"))
+                    {
+                        var moving = _settings.Tabs.FirstOrDefault(x => "tab:" + x.Id == key);
+                        if (moving == null || moving == tab) return;
+                        _settings.Tabs.Remove(moving);
+                        _settings.Tabs.Insert(_settings.Tabs.IndexOf(tab), moving);
+                        SaveTabs();
+                    }
+                    else
+                    {
+                        DropItem(key, tab.Id, null);
+                        _status.Text = $"'{tab.Name}' 탭으로 옮겼어요.";
+                    }
+                }));
+            };
+        }
+
+        /// <summary>도구 상태에 따라 타일 아래 글씨를 정한다.</summary>
+        private void DescribeTile(Tile tile, ToolSpec t)
+        {
+            if (t.Kind == "soon") { tile.Status = "준비 중"; tile.Faded = true; return; }
+            if (t.Kind == "web")
+            {
+                bool ready = Store.IsWeb(t.Url);
+                tile.Status = ready ? "웹에서 열기" : "주소 준비 중";
+                tile.Faded = !ready;
+                return;
+            }
+            var installed = Store.GetInstalled(t);
+            _releases.Packages.TryGetValue(t.Id, out var pkg);
+            if (installed != null)
+            {
+                if (IsNewer(pkg, installed)) { tile.Status = "업데이트 있음 " + pkg.Tag; tile.Highlight = true; }
+                else tile.Status = installed.Tag;
+            }
+            else if (pkg != null) tile.Status = "설치하기 · " + pkg.Tag;
+            else if (_releases.Errors.ContainsKey(t.Id)) { tile.Status = "확인 안 됨"; tile.Faded = true; }
+            else tile.Status = _busy ? "확인 중…" : "설치하기";
+        }
+
+        private static bool IsNewer(PackageInfo pkg, Installed installed)
+        {
+            if (pkg == null || installed == null) return false;
+            var a = Store.ParseVersion(pkg.Tag);
+            var b = Store.ParseVersion(installed.Tag);
+            return a != null && b != null && a > b;
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  오른쪽 클릭 메뉴
+        // ════════════════════════════════════════════════════════
+
+        private ContextMenuStrip ToolMenu(ToolSpec t)
+        {
+            var m = Theme.NewMenu();
+            if (t.Kind == "app")
+            {
+                var installed = Store.GetInstalled(t);
+                _releases.Packages.TryGetValue(t.Id, out var pkg);
+                if (installed != null) m.Items.Add("실행", null, async (s, e) => await ActivateToolAsync(t));
+                if (pkg != null && (installed == null || IsNewer(pkg, installed)))
+                    m.Items.Add(installed == null ? "설치" : "업데이트 (" + pkg.Tag + ")", null, async (s, e) => await InstallAsync(t, pkg, runAfter: false));
+                if (_releases.Errors.TryGetValue(t.Id, out var err))
+                    m.Items.Add("확인 안 된 이유 보기", null, (s, e) => Note(t.Name + "\n\n" + err));
+                if (installed != null) m.Items.Add("설치 폴더 열기", null, (s, e) => OpenTarget(Path.GetDirectoryName(Store.ExeFullPath(t, installed))));
+                m.Items.Add("배포 페이지 열기", null, (s, e) => OpenTarget($"https://github.com/{Store.Owner}/{t.Repo}/releases"));
+            }
+            else if (t.Kind == "web" && Store.IsWeb(t.Url))
+            {
+                m.Items.Add("열기", null, (s, e) => OpenTarget(t.Url));
+                m.Items.Add("주소 복사", null, (s, e) => { try { Clipboard.SetText(t.Url); } catch (Exception) { } });
+            }
+            m.Items.Add(new ToolStripSeparator());
+            AddCustomizeItems(m, t);
+            m.Items.Add("이 도구 숨기기", null, (s, e) => { if (!_settings.Hidden.Contains(t.Id)) _settings.Hidden.Add(t.Id); SaveSettings(); });
+            return m;
+        }
+
+        private ContextMenuStrip EditMenu(ToolSpec t)
+        {
+            var m = Theme.NewMenu();
+            m.Items.Add("◀ 앞으로", null, (s, e) => MoveTool(t, -1));
+            m.Items.Add("▶ 뒤로", null, (s, e) => MoveTool(t, +1));
+            bool hidden = _settings.Hidden.Contains(t.Id);
+            m.Items.Add(hidden ? "다시 표시" : "숨기기", null, (s, e) =>
+            {
+                if (hidden) _settings.Hidden.Remove(t.Id); else _settings.Hidden.Add(t.Id);
+                SaveSettings();
+            });
+            m.Items.Add(new ToolStripSeparator());
+            AddCustomizeItems(m, t);
+            return m;
+        }
+
+        // ── 내 마음대로 바꾸기 (탭 옮기기·이름 바꾸기) ──
+        // 공식 목록(tools.json)은 그대로 두고, 내 설정에만 저장한다.
+
+        /// <summary>"다른 탭으로 옮기기" 하위 메뉴</summary>
+        private ToolStripMenuItem MoveToTabMenu(string current, Action<string> move)
+        {
+            var sub = new ToolStripMenuItem("다른 탭으로 옮기기");
+            foreach (var def in _settings.Tabs.Where(x => x.Id != current))
+            {
+                var target = def;
+                sub.DropDownItems.Add(target.Name, null, (s, e) =>
+                {
+                    move(target.Id);
+                    _status.Text = $"'{target.Name}' 탭으로 옮겼어요.";
+                });
+            }
+            if (sub.DropDownItems.Count == 0) sub.Enabled = false;
+            sub.DropDown.Renderer = new ThemedMenuRenderer();
+            sub.DropDown.Font = Theme.Body(10.5f);
+            ((ToolStripDropDownMenu)sub.DropDown).ShowImageMargin = false;
+            return sub;
+        }
+
+        private void AddCustomizeItems(ContextMenuStrip m, ToolSpec t)
+        {
+            m.Items.Add(MoveToTabMenu(TabOf(t), target =>
+            {
+                if (target == t.Tab) _settings.TabOf.Remove(t.Id); else _settings.TabOf[t.Id] = target;
+                SaveSettings();
+            }));
+            m.Items.Add("이름 바꾸기", null, (s, e) =>
+            {
+                string name = Dialogs.Input(this, "새 이름을 적어 주세요.", NameOf(t));
+                if (name == null) return;
+                if (name == t.Name) _settings.NameOf.Remove(t.Id); else _settings.NameOf[t.Id] = name;
+                SaveSettings();
+            });
+            if (_settings.TabOf.ContainsKey(t.Id) || _settings.NameOf.ContainsKey(t.Id))
+                m.Items.Add("원래대로 되돌리기", null, (s, e) =>
+                {
+                    _settings.TabOf.Remove(t.Id);
+                    _settings.NameOf.Remove(t.Id);
+                    SaveSettings();
+                });
+        }
+
+        private ContextMenuStrip ShortcutMenu(Shortcut sc)
+        {
+            var m = Theme.NewMenu();
+            m.Items.Add("열기", null, (s, e) => OpenTarget(sc.Target));
+            m.Items.Add("고치기 (이름·주소·색)", null, (s, e) => EditShortcut(sc));
+            m.Items.Add(MoveToTabMenu(TabOf(sc), target => { sc.Tab = target; SaveSettings(); }));
+            m.Items.Add("◀ 앞으로", null, (s, e) => MoveShortcut(sc, -1));
+            m.Items.Add("▶ 뒤로", null, (s, e) => MoveShortcut(sc, +1));
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add("삭제", null, (s, e) =>
+            {
+                if (Confirm($"'{sc.Name}' 버튼을 지울까요?\n(원래 파일·폴더·사이트는 그대로 있어요)"))
+                {
+                    _settings.Shortcuts.Remove(sc);
+                    SaveSettings();
+                }
+            });
+            return m;
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  도구 실행·설치
+        // ════════════════════════════════════════════════════════
+
+        private bool _installing;
+
+        private async Task ActivateToolAsync(ToolSpec t)
+        {
+            if (t.Kind == "soon") { Note($"'{t.Name}'은(는) 아직 준비 중이에요."); return; }
+            if (t.Kind == "web")
+            {
+                if (Store.IsWeb(t.Url)) OpenTarget(t.Url);
+                else Note($"'{t.Name}' 주소가 아직 등록되지 않았어요.");
+                return;
+            }
+
+            var installed = Store.GetInstalled(t);
+            _releases.Packages.TryGetValue(t.Id, out var pkg);
+
+            if (installed != null)
+            {
+                if (IsNewer(pkg, installed))
+                {
+                    int answer = Dialogs.Ask(this,
+                        $"'{NameOf(t)}' 새 버전({pkg.Tag})이 있어요. (지금 버전: {installed.Tag})",
+                        "업데이트하고 실행", "지금 버전 실행", "취소");
+                    if (answer == 2 || answer == -1) return;
+                    if (answer == 0) { await InstallAsync(t, pkg, runAfter: true, ask: false); return; }
+                }
+                Launch(t, installed);
+                return;
+            }
+
+            if (pkg != null) { await InstallAsync(t, pkg, runAfter: true); return; }
+
+            if (_releases.Errors.TryGetValue(t.Id, out var err))
+                Note($"'{t.Name}'을(를) 설치할 수 없어요.\n\n{err}");
+            else
+                Note("아직 최신 버전을 확인하지 못했어요. 위의 [새로 확인]을 눌러 주세요.");
+        }
+
+        private async Task InstallAsync(ToolSpec t, PackageInfo pkg, bool runAfter, bool ask = true)
+        {
+            if (_busy) { Note("다른 작업이 끝난 뒤에 다시 눌러 주세요."); return; }
+            if (ask)
+            {
+                double mb = pkg.Size / 1048576.0;
+                if (!Confirm($"'{t.Name}' {pkg.Tag}을(를) 설치할까요?\n\n" +
+                             $"받을 파일: {pkg.AssetName} ({mb:0.#} MB)\n" +
+                             $"받는 곳: github.com/{Store.Owner}/{t.Repo}\n\n" +
+                             "받은 파일이 GitHub에 올라간 파일과 똑같은지 확인한 뒤 설치합니다.")) return;
+            }
+
+            _busy = _installing = true;
+            _refreshButton.Enabled = false;
+            var progress = new Progress<int>(p => _status.Text = $"{t.Name} 내려받는 중… {p}%");
+            try
+            {
+                var receipt = await GitHub.InstallAsync(t, pkg, progress);
+                _status.Text = $"{t.Name} {pkg.Tag} 설치를 마쳤습니다.";
+                RenderAll();
+                if (runAfter) Launch(t, receipt);
+            }
+            catch (Exception ex)
+            {
+                _status.Text = $"{t.Name} 설치를 마치지 못했습니다.";
+                Note(Friendly(ex, "설치하지 못했습니다."));
+            }
+            finally
+            {
+                _busy = _installing = false;
+                _refreshButton.Enabled = true;
+                RenderAll();
+            }
+        }
+
+        private void Launch(ToolSpec t, Installed r)
+        {
+            string exe = Store.ExeFullPath(t, r);
+            if (!File.Exists(exe)) { Note("설치된 파일을 찾지 못했습니다. 다시 설치해 주세요."); return; }
+            try
+            {
+                Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
+                _status.Text = $"{t.Name}을(를) 실행했습니다.";
+            }
+            catch (Exception)
+            {
+                Note("실행하지 못했습니다. 학교 PC의 실행 제한이 있는지 확인해 주세요.");
+            }
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  새로 확인 (도구 목록 + 최신 버전)
+        // ════════════════════════════════════════════════════════
+
+        private async Task RefreshAsync(bool force)
+        {
+            if (_busy) return;
+            _busy = true;
+            _refreshButton.Enabled = false;
+            var notes = new List<string>();
+            try
+            {
+                // 1) 도구 목록
+                _status.Text = "도구 목록을 확인하는 중…";
+                var skipped = new List<string>();
+                try { _catalog = await GitHub.FetchCatalogAsync(skipped); }
+                catch (Exception ex) { notes.Add(Friendly(ex, "도구 목록을 받지 못해 저장된 목록을 씁니다.")); }
+                if (skipped.Count > 0) notes.Add($"도구 목록에서 {skipped.Count}개를 건너뜀 ({string.Join(", ", skipped)})");
+
+                // 2) 최신 버전: 6시간 안에 확인했으면 저장된 결과를 쓴다 (GitHub 확인 한도 아끼기)
+                var apps = _catalog.Tools.Where(t => t.Kind == "app").ToList();
+                bool fresh = Store.IsFresh(_releases);
+                var toCheck = force || !fresh
+                    ? apps
+                    : apps.Where(t => !_releases.Packages.ContainsKey(t.Id) && !_releases.Errors.ContainsKey(t.Id)).ToList();
+
+                if (toCheck.Count > 0)
+                {
+                    _status.Text = "최신 버전을 확인하는 중…";
+                    RenderAll();
+                    var next = force || !fresh ? new ReleaseCache() : _releases;
+                    using (var gate = new SemaphoreSlim(3))
+                    {
+                        var jobs = toCheck.Select(async t =>
+                        {
+                            await gate.WaitAsync();
+                            try { return (t.Id, Pkg: await GitHub.CheckAsync(t), Err: (string)null); }
+                            catch (Exception ex) { return (t.Id, Pkg: (PackageInfo)null, Err: Friendly(ex, "확인하지 못했습니다.")); }
+                            finally { gate.Release(); }
+                        }).ToList();
+                        foreach (var r in await Task.WhenAll(jobs))
+                        {
+                            next.Packages.Remove(r.Id);
+                            next.Errors.Remove(r.Id);
+                            if (r.Pkg != null) next.Packages[r.Id] = r.Pkg; else next.Errors[r.Id] = r.Err;
+                        }
+                    }
+                    // 한도에 걸린 결과는 오래 저장하지 않도록, 모두 실패했으면 확인 시각을 남기지 않는다
+                    if (next.Packages.Count > 0 || toCheck.Count < apps.Count) next.CheckedAt = DateTime.UtcNow.ToString("o");
+                    _releases = next;
+                    try { Store.WriteJson(Store.ReleaseFile, _releases); } catch (Exception) { }
+                }
+
+                int updates = apps.Count(t => IsNewer(_releases.Packages.TryGetValue(t.Id, out var p) ? p : null, Store.GetInstalled(t)));
+                string summary = updates > 0 ? $"업데이트할 도구가 {updates}개 있어요." : "모든 도구가 최신 상태입니다.";
+                if (_releases.Errors.Count > 0) summary += $" (확인 안 된 도구 {_releases.Errors.Count}개 · 오른쪽 클릭으로 이유 보기)";
+                _status.Text = string.Join("  ", new[] { summary }.Concat(notes));
+            }
+            finally
+            {
+                _busy = false;
+                _refreshButton.Enabled = true;
+                RenderAll();
+            }
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  편집 (순서·숨기기)
+        // ════════════════════════════════════════════════════════
+
+        private void ToggleEdit()
+        {
+            _editing = !_editing;
+            _editButton.Text = _editing ? "편집 끝내기" : "목록 편집";
+            _status.Text = _editing ? "편집 중: 타일을 누르면 순서를 바꾸거나 숨길 수 있어요." : "편집을 마쳤습니다. 바꾼 내용은 자동으로 저장됐어요.";
+            RenderAll();
+        }
+
+        private void MoveTool(ToolSpec t, int delta)
+        {
+            var order = OrderedTools();
+            var same = order.Where(x => TabOf(x) == TabOf(t)).ToList();
+            int i = same.IndexOf(t), j = i + delta;
+            if (i < 0 || j < 0 || j >= same.Count) return;
+            int a = order.IndexOf(t), b = order.IndexOf(same[j]);
+            var tmp = order[a]; order[a] = order[b]; order[b] = tmp;
+            // 지금 목록에 없는 도구의 순서 기록도 버리지 않는다
+            var known = new HashSet<string>(_catalog.Tools.Select(x => x.Id));
+            _settings.Order = order.Select(x => x.Id).Concat(_settings.Order.Where(id => !known.Contains(id))).ToList();
+            SaveSettings();
+        }
+
+        private void MoveShortcut(Shortcut sc, int delta)
+        {
+            // 같은 탭 안에서 이웃한 바로가기와 자리를 바꾼다
+            var list = _settings.Shortcuts;
+            var same = list.Where(x => TabOf(x) == TabOf(sc)).ToList();
+            int i = same.IndexOf(sc), j = i + delta;
+            if (i < 0 || j < 0 || j >= same.Count) return;
+            int a = list.IndexOf(sc), b = list.IndexOf(same[j]);
+            list[a] = same[j];
+            list[b] = sc;
+            SaveSettings();
+        }
+
+        private void EditShortcut(Shortcut sc)
+        {
+            using (var d = new ShortcutDialog(sc))
+            {
+                if (d.ShowDialog(this) != DialogResult.OK || d.Result == null) return;
+                int i = _settings.Shortcuts.IndexOf(sc);
+                d.Result.Tab = sc.Tab;
+                if (i >= 0) _settings.Shortcuts[i] = d.Result;
+                SaveSettings();
+            }
+        }
+
+        private void AddShortcut(string tabId)
+        {
+            using (var d = new ShortcutDialog())
+            {
+                if (d.ShowDialog(this) == DialogResult.OK && d.Result != null)
+                {
+                    d.Result.Tab = tabId;
+                    _settings.Shortcuts.Add(d.Result);
+                    SaveSettings();
+                }
+            }
+        }
+
+        private bool SaveSettings()
+        {
+            if (!SaveSettingsQuiet()) return false;
+            RenderAll();
+            return true;
+        }
+
+        /// <summary>저장만 하고 화면은 다시 그리지 않는다.</summary>
+        private bool SaveSettingsQuiet()
+        {
+            try
+            {
+                Store.SaveSettings(_settings);
+                return true;
+            }
+            catch (Exception)
+            {
+                Note("내 설정을 저장하지 못했습니다. 저장 공간을 확인해 주세요.");
+                return false;
+            }
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  수업 자료 폴더
+        // ════════════════════════════════════════════════════════
+
+        private async Task ChooseLessonFolderAsync()
+        {
+            using (var d = new FolderBrowserDialog
+            {
+                Description = "HTML 수업 자료가 들어 있는 폴더를 골라 주세요. (학년·단원 폴더가 있는 맨 위 폴더)",
+                ShowNewFolderButton = false,
+                SelectedPath = _settings.LessonFolder
+            })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                if (!Store.IsLocal(d.SelectedPath)) { Note("이 컴퓨터의 드라이브(C:, D: 등)에 있는 폴더를 골라 주세요."); return; }
+                _settings.LessonFolder = d.SelectedPath;
+                if (SaveSettings()) await ScanLessonsAsync();
+            }
+        }
+
+        private async Task ScanLessonsAsync()
+        {
+            _lessonScan?.Cancel();
+            var run = new CancellationTokenSource();
+            _lessonScan = run;
+            _lessonTree.Nodes.Clear();
+
+            string root = _settings.LessonFolder;
+            if (string.IsNullOrEmpty(root))
+            {
+                _lessonInfo.Text = "[폴더 연결]을 눌러 HTML 수업 자료 폴더를 연결하면, 여기서 한 번 클릭으로 열 수 있어요.";
+                return;
+            }
+            _lessonInfo.Text = "수업 자료를 찾는 중…";
+            try
+            {
+                var files = await Task.Run(() => FindLessons(root, run.Token), run.Token);
+                if (run.IsCancellationRequested || IsDisposed) return;
+                _lessonTree.BeginUpdate();
+                foreach (var f in files.Take(2000)) AddLessonNode(root, f);
+                _lessonTree.EndUpdate();
+                _lessonInfo.Text = files.Count == 0
+                    ? $"{root} 에서 HTML 파일을 찾지 못했습니다."
+                    : $"{root}  ·  자료 {files.Count:N0}개  ·  파일을 한 번 누르면 열려요";
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception)
+            {
+                if (!IsDisposed) _lessonInfo.Text = "폴더를 읽지 못했습니다. 폴더 위치나 드라이브 연결을 확인해 주세요.";
+            }
+        }
+
+        private static List<string> FindLessons(string root, CancellationToken token)
+        {
+            if (!Directory.Exists(root)) throw new DirectoryNotFoundException();
+            var result = new List<string>();
+            void Walk(string dir, int depth)
+            {
+                token.ThrowIfCancellationRequested();
+                if (depth > 12 || result.Count > 2000) return;
+                try
+                {
+                    foreach (var f in Directory.GetFiles(dir))
+                    {
+                        string ext = Path.GetExtension(f).ToLowerInvariant();
+                        if (ext == ".html" || ext == ".htm") result.Add(f);
+                    }
+                    foreach (var d in Directory.GetDirectories(dir))
+                    {
+                        var attr = File.GetAttributes(d);
+                        if ((attr & (FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
+                        Walk(d, depth + 1);
+                    }
+                }
+                catch (UnauthorizedAccessException) { }
+                catch (IOException) { }
+            }
+            Walk(root, 0);
+            return result.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        private void AddLessonNode(string root, string file)
+        {
+            string rel = file.Substring(root.TrimEnd('\\').Length).TrimStart('\\');
+            var parts = rel.Split('\\');
+            var nodes = _lessonTree.Nodes;
+            for (int i = 0; i < parts.Length - 1; i++)
+            {
+                string key = "d:" + parts[i];
+                var folder = nodes[key] ?? nodes.Add(key, parts[i]);
+                nodes = folder.Nodes;
+            }
+            string name = Path.GetFileNameWithoutExtension(parts[parts.Length - 1]);
+            nodes.Add(new TreeNode(name) { Tag = file, ToolTipText = file });
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  공통 도우미
+        // ════════════════════════════════════════════════════════
+
+        private void OpenTarget(string target)
+        {
+            bool web = Store.IsWeb(target);
+            if (!web && !(Store.IsLocal(target) && (File.Exists(target) || Directory.Exists(target))))
+            {
+                Note("파일이나 폴더를 찾지 못했습니다. 위치가 바뀌었는지 확인해 주세요.\n\n" + target);
+                return;
+            }
+            try
+            {
+                var psi = new ProcessStartInfo(target) { UseShellExecute = true };
+                if (!web && File.Exists(target)) psi.WorkingDirectory = Path.GetDirectoryName(target);
+                Process.Start(psi);
+            }
+            catch (Exception)
+            {
+                Note("열지 못했습니다. 이 파일을 열 프로그램이 정해져 있는지 확인해 주세요.");
+            }
+        }
+
+        private void ShowHelp()
+        {
+            Note(
+                "■ 사용법\n" +
+                "· 타일을 누르면 실행돼요. 처음이면 설치부터 해요.\n" +
+                "· 타일을 오른쪽 클릭하면 업데이트·숨기기 등 메뉴가 나와요.\n" +
+                "· 타일을 끌어서 순서를 바꾸거나, 탭 이름 위에 놓아서 다른 탭으로 옮길 수 있어요.\n" +
+                "· 탭 이름도 끌어서 순서를 바꿀 수 있어요.\n" +
+                "· [목록 편집]으로 안 쓰는 도구를 숨길 수 있어요.\n" +
+                "· 도구를 오른쪽 클릭하면 다른 탭으로 옮기거나 이름을 바꿀 수 있어요.\n" +
+                "· 탭을 오른쪽 클릭하면 탭 이름 바꾸기·순서·삭제, [+ 탭]으로 새 탭 만들기. (모두 내 컴퓨터에만 적용)\n" +
+                "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n\n" +
+                "■ '알 수 없는 게시자' 경고가 뜨면\n" +
+                "개인이 만든 무료 프로그램이라 윈도우가 처음 보는 프로그램으로 알려 주는 거예요.\n" +
+                "[추가 정보] → [실행]을 누르면 됩니다. 학교 PC에서 막히면 보안 설정을 바꾸지 말고 정보 담당 선생님께 문의해 주세요.\n\n" +
+                "■ 내 자료가 저장되는 곳\n" + Store.Root + "\n\n" +
+                "(샘 도구함 1.0 · 글꼴: " + (Theme.JuaLoaded ? "주아체" : "기본 글꼴") + ")");
+        }
+
+        private static string Friendly(Exception ex, string fallback)
+        {
+            switch (ex)
+            {
+                case ToolboxException t: return t.Message;
+                case TaskCanceledException _: return "시간이 너무 오래 걸려 멈췄습니다. 인터넷 연결을 확인해 주세요.";
+                case System.Net.Http.HttpRequestException _: return "인터넷에 연결하지 못했습니다.";
+                case UnauthorizedAccessException _: return "파일을 저장할 권한이 없습니다.";
+                case IOException _: return "파일을 저장하지 못했습니다. 저장 공간을 확인해 주세요.";
+                default: return fallback;
+            }
+        }
+
+        private void Note(string text) => Dialogs.Ask(this, text, "확인");
+
+        private bool Confirm(string text) => Dialogs.Ask(this, text, "확인", "취소") == 0;
+    }
+}

@@ -1,0 +1,144 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace SamDoguham
+{
+    /// <summary>
+    /// 아이콘 타일 하나 (흰 카드 + 아이콘 + 이름 + 상태 한 줄).
+    /// 클릭하면 Activate, 오른쪽 클릭하면 Menu가 열린다.
+    /// </summary>
+    public class Tile : Control
+    {
+        public string Title { get; set; } = "";
+        public string Status { get; set; } = "";
+        public string ToolColor { get; set; } = "#5B6770";
+        public string Icon { get; set; } = "";
+        public bool Highlight { get; set; }     // 업데이트 있음 등 눈에 띄게
+        public bool Faded { get; set; }         // 숨긴 도구(편집 중), 준비 중
+        public bool IsAddButton { get; set; }   // "+ 추가" 타일
+
+        public event EventHandler Activate;
+        public ContextMenuStrip Menu { get; set; }
+
+        /// <summary>끌어서 옮길 때 쓰는 이름표 ("tool:qr", "sc:3"). 비어 있으면 끌 수 없음.</summary>
+        public string DragKey { get; set; }
+        public event EventHandler DragStart;
+
+        private bool _hover;
+        private bool _pressed, _dragged;
+        private Point _down;
+
+        public Tile()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+            Cursor = Cursors.Hand;
+            Margin = new Padding(6);
+        }
+
+        /// <summary>화면 배율(DPI)에 맞춰 크기를 정한다.</summary>
+        public void FitSize() => Size = new Size(LogicalToDeviceUnits(156), LogicalToDeviceUnits(150));
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            _dragged = false;
+            _pressed = e.Button == MouseButtons.Left;
+            _down = e.Location;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (!_pressed || DragKey == null || e.Button != MouseButtons.Left) return;
+            var drag = SystemInformation.DragSize;
+            if (Math.Abs(e.X - _down.X) > drag.Width || Math.Abs(e.Y - _down.Y) > drag.Height)
+            {
+                _pressed = false;
+                _dragged = true;   // 끌었으면 클릭(실행)으로 치지 않는다
+                DragStart?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            _pressed = false;
+            if (_dragged) { _dragged = false; return; }
+            if (!ClientRectangle.Contains(e.Location)) return;
+            if (e.Button == MouseButtons.Left) Activate?.Invoke(this, EventArgs.Empty);
+            else if (e.Button == MouseButtons.Right && Menu != null) Menu.Show(this, e.Location);
+        }
+
+        // 키보드로도 쓸 수 있게 (Tab으로 이동, Enter로 실행)
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) Activate?.Invoke(this, EventArgs.Empty);
+            if (e.KeyCode == Keys.Apps && Menu != null) Menu.Show(this, new Point(Width / 2, Height / 2));
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float s = DeviceDpi / 96f;
+            var card = new RectangleF(1, 1, Width - 3, Height - 3);
+
+            // 카드
+            using (var path = Theme.Rounded(card, 14 * s))
+            {
+                using (var fill = new SolidBrush(IsAddButton ? Theme.Back : Theme.Surface))
+                    g.FillPath(fill, path);
+                Color edge = _hover || Focused ? Theme.Accent : (Highlight ? Theme.Notice : Theme.Border);
+                using (var pen = new Pen(edge, (_hover || Focused || Highlight ? 1.6f : 1f) * s))
+                {
+                    if (IsAddButton) pen.DashStyle = DashStyle.Dash;
+                    g.DrawPath(pen, path);
+                }
+            }
+
+            float iconSize = 54 * s;
+            var iconBox = new RectangleF((Width - iconSize) / 2f, 18 * s, iconSize, iconSize);
+            if (IsAddButton)
+            {
+                Theme.DrawTitleText(g, "+", 26, iconBox, Theme.Accent);
+            }
+            else
+            {
+                Theme.DrawIcon(g, iconBox, ToolColor, Icon, Faded);
+            }
+
+            // 이름 (주아체)
+            var nameRect = new RectangleF(6 * s, 80 * s, Width - 12 * s, 26 * s);
+            Theme.DrawTitleText(g, Title, 12f, nameRect, Faded ? Theme.SubText : Theme.Text);
+
+            // 상태 한 줄 (업데이트 있음이면 색 띠)
+            if (!string.IsNullOrEmpty(Status))
+            {
+                using (var f = Theme.Body(8.5f))
+                {
+                    var size = TextRenderer.MeasureText(g, Status, f);
+                    int w = Math.Min(size.Width + (int)(14 * s), Width - (int)(12 * s));
+                    var chip = new Rectangle((Width - w) / 2, (int)(110 * s), w, (int)(22 * s));
+                    if (Highlight)
+                    {
+                        using (var path = Theme.Rounded(chip, 11 * s))
+                        using (var b = new SolidBrush(Theme.NoticeSoft))
+                            g.FillPath(b, path);
+                    }
+                    TextRenderer.DrawText(g, Status, f, chip, Highlight ? Theme.Notice : Theme.SubText,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                }
+            }
+        }
+    }
+}

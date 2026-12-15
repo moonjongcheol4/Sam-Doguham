@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Generic;
+
+namespace SamDoguham
+{
+    // ─────────────────────────────────────────────────────────────
+    // 데이터 모양(설계도) 모음. JSON 파일과 1:1로 대응한다.
+    // 속성 이름은 tools.json의 키와 같다 (대소문자는 구분하지 않음).
+    // ─────────────────────────────────────────────────────────────
+
+    /// <summary>tools.json 전체</summary>
+    public class Catalog
+    {
+        public int SchemaVersion { get; set; }
+        public List<ToolSpec> Tools { get; set; } = new List<ToolSpec>();
+    }
+
+    /// <summary>tools.json 안의 도구 하나</summary>
+    public class ToolSpec
+    {
+        public string Id { get; set; }        // 영어 소문자 이름 (한 번 정하면 바꾸지 않기)
+        public string Name { get; set; }      // 화면에 보이는 이름
+        public string Desc { get; set; }      // 짧은 설명 (타일 아래 작은 글씨)
+        public string Tab { get; set; }       // "work"(업무 도구) 또는 "lesson"(수업 도구)
+        public string Kind { get; set; }      // "app"(설치형), "web"(웹), "soon"(준비 중)
+        public string Repo { get; set; }      // GitHub 저장소 이름 (app일 때)
+        public string Asset { get; set; }     // 배포 파일 이름을 꼭 집어야 할 때만 (보통 비워 둠)
+        public string Package { get; set; }   // "exe"(기본) 또는 "zip"
+        public string Exe { get; set; }       // zip 안의 실행 파일 경로 (비우면 자동으로 찾음)
+        public string Url { get; set; }       // 웹 주소 (web일 때)
+        public string Color { get; set; }     // 아이콘 바탕색 "#RRGGBB"
+        public string Icon { get; set; }      // 그림 이름, 또는 "T:품"처럼 글자 한 자
+
+        public bool IsZip() => string.Equals(Package, "zip", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>각자 컴퓨터에만 저장되는 내 설정</summary>
+    public class UserSettings
+    {
+        public List<string> Hidden { get; set; } = new List<string>();     // 숨긴 공식 도구 id
+        public List<string> Order { get; set; } = new List<string>();      // 공식 도구 순서
+        public List<Shortcut> Shortcuts { get; set; } = new List<Shortcut>(); // 내 목록
+        public string LessonFolder { get; set; } = "";                     // 수업 자료 폴더
+        public Dictionary<string, string> TabOf { get; set; } = new Dictionary<string, string>();  // 내가 옮긴 탭 (도구 id → 탭 id)
+        public List<TabDef> Tabs { get; set; } = new List<TabDef>();       // 내 탭 목록 (순서·이름)
+        public string LessonTab { get; set; } = "lesson";                   // "내 수업 자료"를 보여 줄 탭
+        public Dictionary<string, string> NameOf { get; set; } = new Dictionary<string, string>(); // 내가 바꾼 이름 (id → 이름)
+    }
+
+    /// <summary>탭 하나 (이름은 마음대로 바꿀 수 있음)</summary>
+    public class TabDef
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+    }
+
+    /// <summary>내가 추가한 바로가기 하나</summary>
+    public class Shortcut
+    {
+        public string Tab { get; set; }      // 어느 탭에 있는지 (비어 있으면 "내 목록")
+        public string Name { get; set; }
+        public string Target { get; set; }   // https:// 주소 또는 내 컴퓨터의 파일·폴더
+        public string Color { get; set; }
+    }
+
+    /// <summary>설치 기록 (도구 폴더의 installed.json)</summary>
+    public class Installed
+    {
+        public string Repo { get; set; }
+        public string Tag { get; set; }       // 예: v1.2.0
+        public string ExePath { get; set; }   // 도구 폴더 기준 실행 파일 위치
+        public string InstalledAt { get; set; }
+    }
+
+    /// <summary>GitHub에서 확인한 최신 배포판 정보</summary>
+    public class PackageInfo
+    {
+        public string Tag { get; set; }
+        public string AssetName { get; set; }
+        public string Url { get; set; }
+        public long Size { get; set; }
+        public string Sha256 { get; set; }
+    }
+
+    /// <summary>
+    /// 버전 확인 결과를 몇 시간 저장해 두는 파일.
+    /// 학교 PC들은 인터넷 주소 하나를 같이 쓰기 때문에, 켤 때마다 GitHub에 물어보면
+    /// GitHub 확인 한도(1시간 60번)에 금방 걸린다. 그래서 결과를 저장해 두고 다시 쓴다.
+    /// </summary>
+    public class ReleaseCache
+    {
+        public string CheckedAt { get; set; }
+        public Dictionary<string, PackageInfo> Packages { get; set; } = new Dictionary<string, PackageInfo>();
+        public Dictionary<string, string> Errors { get; set; } = new Dictionary<string, string>();
+    }
+
+    /// <summary>화면에 보여 줄 메시지용 오류</summary>
+    public class ToolboxException : Exception
+    {
+        public ToolboxException(string message) : base(message) { }
+    }
+}

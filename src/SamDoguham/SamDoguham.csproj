@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- QR 바로가기·성적 분석과 같은 방식: 윈도우에 기본으로 들어 있는 .NET Framework 4.8 사용 -->
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+
+    <AssemblyName>SamDoguham</AssemblyName>
+    <RootNamespace>SamDoguham</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="Exists('icon.ico')">icon.ico</ApplicationIcon>
+
+    <Product>샘 도구함</Product>
+    <AssemblyTitle>샘 도구함</AssemblyTitle>
+    <Description>선생님이 만든 도구를 한 화면에서 설치·업데이트·실행하는 프로그램</Description>
+    <Company>moonjongcheol4</Company>
+    <Copyright>MIT License</Copyright>
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+
+    <!-- 작은 exe 하나로 만들기 위한 설정 -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Deterministic>true</Deterministic>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 윈도우에 기본으로 있는 부품만 사용 (따로 설치할 라이브러리 없음) -->
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- exe 안에 넣어 두는 파일: 주아체 글꼴, 처음 켤 때 쓰는 기본 도구 목록 -->
+    <EmbeddedResource Include="Assets\Jua-Regular.ttf" LogicalName="SamDoguham.Jua.ttf" />
+    <EmbeddedResource Include="..\..\tools.json" LogicalName="SamDoguham.tools.json" Link="tools.json" />
+  </ItemGroup>
+
+</Project>

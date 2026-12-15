@@ -1,0 +1,212 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+namespace SamDoguham
+{
+    /// <summary>
+    /// 색·글꼴·아이콘 그리기. 디자인을 바꾸고 싶으면 이 파일만 고치면 된다.
+    /// 바탕은 밝고 차분한 미색, 강조색은 짙은 초록(출석체크 앱과 같은 계열).
+    /// </summary>
+    public static class Theme
+    {
+        // ── 색 ────────────────────────────────────────────────
+        public static readonly Color Back = Hex("#F3F4F1");        // 전체 바탕
+        public static readonly Color Surface = Hex("#FFFFFF");     // 타일·카드
+        public static readonly Color Border = Hex("#E1E3DD");      // 테두리
+        public static readonly Color Text = Hex("#2B302E");        // 본문 글자
+        public static readonly Color SubText = Hex("#6E7572");     // 보조 글자
+        public static readonly Color Accent = Hex("#2F6F5E");      // 강조 (짙은 초록)
+        public static readonly Color AccentSoft = Hex("#E4EFEA");  // 강조 연한 바탕
+        public static readonly Color Notice = Hex("#B4650A");      // 업데이트 있음
+        public static readonly Color NoticeSoft = Hex("#FCEFD9");
+
+        public static Color Hex(string h)
+        {
+            try { return ColorTranslator.FromHtml(h); } catch (Exception) { return Color.SlateGray; }
+        }
+
+        // ── 글꼴 ──────────────────────────────────────────────
+        // 화면 글자는 모두 주아체(exe 안에 내장).
+        // 단, 입력칸·폴더 목록처럼 윈도우가 직접 그리는 칸은 주아체를 못 써서 맑은 고딕(Plain).
+
+        private static readonly PrivateFontCollection Fonts = new PrivateFontCollection();
+        private static FontFamily _jua;
+
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr AddFontMemResourceEx(IntPtr pbFont, uint cbFont, IntPtr pdv, ref uint pcFonts);
+
+        /// <summary>프로그램 시작 때 한 번 부른다. 실패하면 맑은 고딕으로 대신 쓴다.</summary>
+        public static void LoadFonts()
+        {
+            try
+            {
+                using (var s = typeof(Theme).Assembly.GetManifestResourceStream("SamDoguham.Jua.ttf"))
+                using (var ms = new MemoryStream())
+                {
+                    s.CopyTo(ms);
+                    byte[] data = ms.ToArray();
+                    // 메모리에 올린 글꼴은 프로그램이 끝날 때까지 놓아 주지 않는다 (일부러)
+                    IntPtr ptr = Marshal.AllocCoTaskMem(data.Length);
+                    Marshal.Copy(data, 0, ptr, data.Length);
+                    uint count = 0;
+                    AddFontMemResourceEx(ptr, (uint)data.Length, IntPtr.Zero, ref count); // 일반 글자 그리기용
+                    Fonts.AddMemoryFont(ptr, data.Length);                                // 그림 그리기용
+                    if (Fonts.Families.Length > 0) _jua = Fonts.Families[0];
+                }
+            }
+            catch (Exception) { _jua = null; }
+        }
+
+        public static bool JuaLoaded => _jua != null;
+
+        public static Font Title(float size) =>
+            _jua != null ? new Font(_jua, size, FontStyle.Regular, GraphicsUnit.Point) : Plain(size, true);
+
+        /// <summary>
+        /// 주아체 글자 그리기. 내장 글꼴은 윈도우 기본 글자 그리기(GDI)로는 안 보일 때가 있어서
+        /// 그림 그리기 방식(GDI+)으로 직접 그린다.
+        /// </summary>
+        public static void DrawTitleText(Graphics g, string text, float size, RectangleF r, Color color,
+            StringAlignment align = StringAlignment.Center)
+        {
+            using (var f = Title(size))
+            using (var brush = new SolidBrush(color))
+            using (var sf = new StringFormat(StringFormatFlags.NoWrap)
+            {
+                Alignment = align, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter
+            })
+            {
+                var old = g.TextRenderingHint;
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                g.DrawString(text ?? "", f, brush, r, sf);
+                g.TextRenderingHint = old;
+            }
+        }
+
+        public static Font Body(float size, bool bold = false) =>
+            _jua != null ? new Font(_jua, size, FontStyle.Regular, GraphicsUnit.Point) : Plain(size, bold);
+
+        public static Font Plain(float size, bool bold = false) =>
+            new Font("맑은 고딕", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
+
+        /// <summary>샘 도구함 모양의 오른쪽 클릭 메뉴</summary>
+        public static ContextMenuStrip NewMenu() => new ContextMenuStrip
+        {
+            Font = Body(10.5f), Renderer = new ThemedMenuRenderer(), ShowImageMargin = false, Padding = new Padding(0, 4, 0, 4)
+        };
+
+        // ── 모양 ──────────────────────────────────────────────
+
+        public static GraphicsPath Rounded(RectangleF r, float radius)
+        {
+            float d = radius * 2;
+            var p = new GraphicsPath();
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        /// <summary>
+        /// 도구 아이콘: 둥근 사각형(도구 색) + 흰 그림.
+        /// icon이 "T:품"처럼 시작하면 그 글자를 크게 쓴다.
+        /// </summary>
+        public static void DrawIcon(Graphics g, RectangleF box, string color, string icon, bool faded = false)
+        {
+            var state = g.Save();
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Color bg = Hex(Store.IsColor(color) ? color : "#5B6770");
+            if (faded) bg = Color.FromArgb(90, bg);
+            using (var path = Rounded(box, box.Width * 0.24f))
+            using (var brush = new SolidBrush(bg))
+                g.FillPath(brush, path);
+
+            icon = icon ?? "";
+            if (icon.StartsWith("T:") && icon.Length > 2)
+            {
+                using (var f = Title(box.Height * 0.36f))
+                using (var white = new SolidBrush(Color.White))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                {
+                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    g.DrawString(icon.Substring(2, 1), f, white, new RectangleF(box.X, box.Y + box.Height * 0.04f, box.Width, box.Height), sf);
+                }
+                g.Restore(state);
+                return;
+            }
+
+            // 48×48 칸에 그린다고 생각하고 크기를 맞춘다
+            g.TranslateTransform(box.X, box.Y);
+            g.ScaleTransform(box.Width / 48f, box.Height / 48f);
+            using (var pen = new Pen(Color.White, 2.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                void Line(float x, float y, float u, float v) => g.DrawLine(pen, x, y, u, v);
+                void Box(float x, float y, float w, float h) => g.DrawRectangle(pen, x, y, w, h);
+                void Poly(params PointF[] p) => g.DrawLines(pen, p);
+                PointF P(float x, float y) => new PointF(x, y);
+
+                switch (icon)
+                {
+                    case "qr":
+                        Box(13, 13, 8, 8); Box(27, 13, 8, 8); Box(13, 27, 8, 8);
+                        Poly(P(27, 27), P(27, 35), P(35, 35), P(35, 29)); break;
+                    case "pdf":
+                        Poly(P(28, 12), P(15, 12), P(15, 36), P(33, 36), P(33, 17), P(28, 12), P(28, 17), P(33, 17));
+                        Line(19, 24, 29, 24); Line(19, 30, 26, 30); break;
+                    case "chart":
+                        Poly(P(12, 13), P(12, 35), P(36, 35));
+                        Line(18, 30, 18, 24); Line(25, 30, 25, 19); Line(32, 30, 32, 14); break;
+                    case "check":
+                        Box(13, 13, 22, 22); Poly(P(18, 24), P(22, 28), P(30, 19)); break;
+                    case "notebook":
+                        Box(15, 12, 19, 24); Line(19, 12, 19, 36); Line(23, 19, 30, 19); Line(23, 25, 30, 25); break;
+                    case "flask":
+                        Poly(P(20, 12), P(28, 12));
+                        Poly(P(21, 12), P(21, 22), P(13, 35), P(35, 35), P(27, 22), P(27, 12));
+                        Line(17, 29, 31, 29); break;
+                    case "folder":
+                        Poly(P(12, 16), P(20, 16), P(23, 19), P(36, 19), P(36, 34), P(12, 34), P(12, 16)); break;
+                    case "web":
+                        g.DrawEllipse(pen, 12, 12, 24, 24); Line(12, 24, 36, 24);
+                        g.DrawEllipse(pen, 19, 12, 10, 24); break;
+                    case "slides":
+                        Box(11, 14, 26, 18); Line(24, 32, 24, 37); Line(18, 37, 30, 37); Poly(P(21, 19), P(21, 27), P(28, 23), P(21, 19)); break;
+                    default:
+                        Poly(P(28, 12), P(15, 12), P(15, 36), P(33, 36), P(33, 17), P(28, 12));
+                        Line(19, 24, 29, 24); Line(19, 30, 29, 30); break;
+                }
+            }
+            g.Restore(state);
+        }
+
+        /// <summary>테두리 없는 납작한 버튼</summary>
+        public static Button FlatButton(string text, bool primary = false)
+        {
+            var b = new Button
+            {
+                Text = text,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false,
+                BackColor = primary ? Accent : Surface,
+                ForeColor = primary ? Color.White : Text,
+                Font = Body(10.5f),
+                Padding = new Padding(10, 4, 10, 3),
+                Margin = new Padding(4, 0, 0, 0),
+                Cursor = Cursors.Hand
+            };
+            b.FlatAppearance.BorderColor = primary ? Accent : Border;
+            b.FlatAppearance.BorderSize = 1;
+            b.FlatAppearance.MouseOverBackColor = primary ? Hex("#285F50") : AccentSoft;
+            return b;
+        }
+    }
+}
