@@ -9,13 +9,13 @@ using System.Windows.Forms;
 namespace SamDoguham
 {
     /// <summary>
-    /// 샘 도구함이 자기 자신을 새 버전으로 바꾸는 일 담당.
+    /// 한결이 자기 자신을 새 버전으로 바꾸는 일 담당.
     ///
     /// 윈도우에서는 켜져 있는 exe를 지우거나 덮어쓸 수 없지만 "이름 바꾸기"는 된다. 그래서
     ///  1) 새 exe를 같은 폴더에 임시 이름(.new)으로 받는다 → 확인값(SHA-256)과 버전 검사
     ///  2) 지금 exe의 이름을 .old-…로 바꾼다
     ///  3) 새 exe를 원래 이름으로 바꾼다 (바탕화면 바로가기가 그대로 통한다)
-    ///  4) 새 exe를 켜고 지금 것은 꺼진다. 새 샘 도구함이 화면을 띄운 뒤 .old-… 파일을 지운다
+    ///  4) 새 exe를 켜고 지금 것은 꺼진다. 새 한결이 화면을 띄운 뒤 .old-… 파일을 지운다
     /// 중간에 실패하면 원래 exe로 되돌린다.
     /// </summary>
     public static class SelfUpdate
@@ -23,14 +23,14 @@ namespace SamDoguham
         /// <summary>버전 확인 결과를 저장할 때 쓰는 이름. 도구 id는 영어로 시작하므로 겹치지 않는다.</summary>
         public const string Key = "_self";
 
-        /// <summary>업데이트 직후 켜졌다는 표시 (앞의 샘 도구함이 꺼질 때까지 기다린다)</summary>
+        /// <summary>업데이트 직후 켜졌다는 표시 (앞의 한결이 꺼질 때까지 기다린다)</summary>
         public const string RestartFlag = "--updated";
 
         public const string ReleasePage = "https://github.com/" + Store.Owner + "/Sam-Doguham/releases/latest";
 
         public static readonly ToolSpec Spec = new ToolSpec
         {
-            Id = Key, Name = "샘 도구함", Kind = "app", Repo = "Sam-Doguham", Asset = "SamDoguham.exe"
+            Id = Key, Name = "한결", Kind = "app", Repo = "Sam-Doguham", Asset = "SamDoguham.exe"
         };
 
         public static Version Current => Assembly.GetExecutingAssembly().GetName().Version;
@@ -71,7 +71,7 @@ namespace SamDoguham
             }
             catch (Exception)
             {
-                throw new ToolboxException("샘 도구함이 있는 폴더에 파일을 저장할 권한이 없어요.\nSamDoguham.exe를 바탕화면이나 문서 폴더로 옮긴 뒤 다시 해 주세요.\n\n지금 위치: " + folder);
+                throw new ToolboxException("한결이 있는 폴더에 파일을 저장할 권한이 없어요.\nSamDoguham.exe를 바탕화면이나 문서 폴더로 옮긴 뒤 다시 해 주세요.\n\n지금 위치: " + folder);
             }
         }
 
@@ -83,7 +83,7 @@ namespace SamDoguham
         {
             var inside = Store.ParseVersion(FileVersionInfo.GetVersionInfo(file).FileVersion);
             if (inside == null || inside <= current)
-                throw new ToolboxException($"배포된 파일({tag}) 안의 버전이 지금 버전보다 높지 않아 업데이트를 멈췄어요.\n지금 샘 도구함은 그대로예요. 만든 선생님께 알려 주세요.");
+                throw new ToolboxException($"배포된 파일({tag}) 안의 버전이 지금 버전보다 높지 않아 업데이트를 멈췄어요.\n지금 한결은 그대로예요. 만든 선생님께 알려 주세요.");
         }
 
         /// <summary>이름을 바꿔치기하고 새 exe를 켠다. 실패하면 원래 exe로 되돌린다.</summary>
@@ -104,7 +104,7 @@ namespace SamDoguham
             }
         }
 
-        /// <summary>글꼴을 바꾼 뒤처럼, 지금 샘 도구함을 그대로 다시 켠다. 부른 쪽에서 창을 닫는다.</summary>
+        /// <summary>글꼴을 바꾼 뒤처럼, 지금 한결을 그대로 다시 켠다. 부른 쪽에서 창을 닫는다.</summary>
         public static void Restart() => Start(Application.ExecutablePath);
 
         private static void Start(string exe)

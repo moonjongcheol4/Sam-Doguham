@@ -195,7 +195,7 @@ namespace SamDoguham
                 IconSet.Current.Extract();   // 새 버전에서 그림이 바뀌었으면 여기서 새 그림으로 바뀐다
                 if (ReadTheme().iconFolder != IconSet.Current.Folder || now.Files().Any(f => !File.Exists(Path.Combine(FontFolder, f)))) now.Choose();
             }
-            catch (Exception) { /* 다른 도구가 글꼴·아이콘을 못 따라올 뿐, 샘 도구함은 그대로 쓸 수 있다 */ }
+            catch (Exception) { /* 다른 도구가 글꼴·아이콘을 못 따라올 뿐, 한결은 그대로 쓸 수 있다 */ }
         }
     }
 }

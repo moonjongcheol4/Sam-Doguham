@@ -5,7 +5,7 @@ using System.Windows.Forms;
 namespace SamDoguham
 {
     /// <summary>
-    /// 샘 도구함 모양의 안내 창.
+    /// 한결 모양의 안내 창.
     /// 윈도우 기본 안내 창(MessageBox)은 글꼴·색을 바꿀 수 없어서 직접 만든다.
     /// </summary>
     public static class Dialogs
@@ -13,7 +13,7 @@ namespace SamDoguham
         /// <summary>안내 창을 띄우고, 누른 버튼의 번호(0부터)를 돌려준다. 그냥 닫으면 -1.</summary>
         public static int Ask(IWin32Window owner, string message, params string[] buttons)
         {
-            using (var f = NewForm("샘 도구함"))
+            using (var f = NewForm("한결"))
             {
                 int result = -1;
                 int width = f.LogicalToDeviceUnits(440);
@@ -59,7 +59,7 @@ namespace SamDoguham
         /// <summary>글자를 한 줄 입력받는다. 취소하면 null.</summary>
         public static string Input(IWin32Window owner, string question, string initial)
         {
-            using (var f = NewForm("샘 도구함"))
+            using (var f = NewForm("한결"))
             {
                 string result = null;
                 var label = new SmoothLabel { Text = question, AutoSize = true, Font = Theme.Body(11), ForeColor = Theme.Text, Margin = new Padding(0, 0, 0, 8) };
@@ -104,7 +104,7 @@ namespace SamDoguham
         };
     }
 
-    /// <summary>오른쪽 클릭 메뉴를 샘 도구함 글꼴·색으로 그린다.</summary>
+    /// <summary>오른쪽 클릭 메뉴를 한결 글꼴·색으로 그린다.</summary>
     public class ThemedMenuRenderer : ToolStripProfessionalRenderer
     {
         public const int Left = 16, Right = 34;   // 글자 왼쪽·오른쪽 여백 (오른쪽은 ▶ 자리까지)

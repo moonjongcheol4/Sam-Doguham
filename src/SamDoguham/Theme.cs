@@ -32,7 +32,7 @@ namespace SamDoguham
         // 화면 글자는 모두 설정에서 고른 글꼴(AppFont.cs, exe 안에 내장).
         // 단, 입력칸·폴더 목록처럼 윈도우가 직접 그리는 칸은 내장 글꼴을 못 써서 맑은 고딕(Plain).
 
-        /// <summary>지금 쓰는 글꼴. 바꾸면 샘 도구함을 다시 켜서 적용한다.</summary>
+        /// <summary>지금 쓰는 글꼴. 바꾸면 한결을 다시 켜서 적용한다.</summary>
         public static AppFont Current { get; private set; } = AppFont.Default;
 
         /// <summary>프로그램 시작 때 한 번 부른다 (아이콘 세트도 여기서 정한다). 글꼴을 못 올리면 맑은 고딕으로 대신 쓴다.</summary>
@@ -106,7 +106,7 @@ namespace SamDoguham
         }
         private static bool _frozen;
 
-        /// <summary>샘 도구함 모양의 오른쪽 클릭 메뉴</summary>
+        /// <summary>한결 모양의 오른쪽 클릭 메뉴</summary>
         public static ContextMenuStrip NewMenu()
         {
             var m = new ContextMenuStrip();
@@ -115,7 +115,7 @@ namespace SamDoguham
         }
 
         /// <summary>
-        /// 메뉴를 샘 도구함 모양으로 바꾼다 (하위 메뉴에도 쓴다). 항목을 넣기 전에 부른다.
+        /// 메뉴를 한결 모양으로 바꾼다 (하위 메뉴에도 쓴다). 항목을 넣기 전에 부른다.
         /// 윈도우는 내장 글꼴의 높이를 잘못 재서 글자 위쪽이 잘리므로, 칸 크기를 직접 정한다.
         /// </summary>
         public static void StyleMenu(ToolStripDropDownMenu m)

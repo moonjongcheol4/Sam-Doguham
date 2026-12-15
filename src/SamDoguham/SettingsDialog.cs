@@ -9,7 +9,7 @@ using System.Windows.Forms;
 namespace SamDoguham
 {
     /// <summary>
-    /// 설정 창: 우리 학교 · 글꼴 · 아이콘 · AI API 키 · 나이스 인증키
+    /// 설정 창: 같이 켜기 · 우리 학교 · 글꼴 · 아이콘 · AI API 키 · 나이스 인증키
     /// 누르는 즉시 저장되므로 따로 [저장] 버튼이 없다. 학교는 settings.json, 키는 keys.json에 저장된다.
     /// </summary>
     public class SettingsDialog : Form
@@ -32,7 +32,7 @@ namespace SamDoguham
         private readonly List<Control> _lockWhileBusy = new List<Control>();
         private bool _busy;
 
-        /// <summary>글꼴을 바꿔서 샘 도구함을 다시 켜야 하면 true</summary>
+        /// <summary>글꼴을 바꿔서 한결을 다시 켜야 하면 true</summary>
         public bool RestartWanted { get; private set; }
 
         public SettingsDialog(UserSettings settings, Func<bool> save)
@@ -68,6 +68,7 @@ namespace SamDoguham
             body.Controls.Add(BuildIcons());
             body.Controls.Add(BuildFont());
             body.Controls.Add(BuildSchool());
+            body.Controls.Add(BuildStartup());
             Controls.Add(body);
             Controls.Add(bottom);
 
@@ -81,6 +82,33 @@ namespace SamDoguham
         private int Px(int n) => LogicalToDeviceUnits(n);
 
         private static TextBox KeyBox() => new TextBox { MaxLength = 600, Font = Theme.Plain(10.5f), UseSystemPasswordChar = true };
+
+        // ════════════════════════════════════════════════════════
+        //  윈도우와 함께 켜기
+        // ════════════════════════════════════════════════════════
+
+        private Control BuildStartup()
+        {
+            var card = Card("윈도우를 켤 때 같이 켜기", "아침에 컴퓨터를 켜면 한결이 저절로 열려요. 이 컴퓨터에만 적용돼요.", out var inside);
+            var toggle = Theme.FlatButton("");
+            var state = new SmoothLabel { AutoSize = true, Font = Theme.Body(10.5f, true), Margin = new Padding(Px(8), Px(8), 0, 0) };
+            void Look()
+            {
+                bool on = Startup.IsOn;
+                toggle.Text = on ? "끄기" : "켜기";
+                state.Text = on ? "켜져 있어요" : "꺼져 있어요";
+                state.ForeColor = on ? Theme.Accent : Theme.SubText;
+            }
+            toggle.Click += (s, e) =>
+            {
+                try { Startup.Set(!Startup.IsOn); }
+                catch (Exception) { Note("바꾸지 못했어요. 이 컴퓨터에서 시작 프로그램 등록이 막혀 있을 수 있어요."); }
+                Look();
+            };
+            Look();
+            inside.Controls.Add(Row(toggle, state));
+            return card;
+        }
 
         // ════════════════════════════════════════════════════════
         //  ① 우리 학교
@@ -128,7 +156,7 @@ namespace SamDoguham
 
         private Control BuildFont()
         {
-            var card = Card("글꼴", "누르면 샘 도구함이 다시 켜지면서 바뀌어요.", out var inside);
+            var card = Card("글꼴", "누르면 한결이 다시 켜지면서 바뀌어요.", out var inside);
             var tiles = AppFont.All.Select(f =>
             {
                 var tile = new FontTile(f, f == Theme.Current);
@@ -145,7 +173,7 @@ namespace SamDoguham
         {
             if (_busy || font == Theme.Current) return;
             if (!font.Usable) { Note($"'{font.Name}'은(는) 이 컴퓨터에서 쓸 수 없어요. 다른 글꼴을 골라 주세요."); return; }
-            if (Dialogs.Ask(this, $"글꼴을 '{font.Name}'(으)로 바꿀까요?\n샘 도구함이 잠깐 꺼졌다가 다시 켜져요.", "바꾸기", "취소") != 0) return;
+            if (Dialogs.Ask(this, $"글꼴을 '{font.Name}'(으)로 바꿀까요?\n한결이 잠깐 꺼졌다가 다시 켜져요.", "바꾸기", "취소") != 0) return;
             try { font.Choose(); }
             catch (Exception) { Note("글꼴을 저장하지 못했어요. 저장 공간이나 폴더 권한을 확인해 주세요.\n\n" + Store.Root); return; }
             RestartWanted = true;

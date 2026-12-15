@@ -11,7 +11,7 @@ namespace SamDoguham
     /// <summary>
     /// 도구 사용법 창. 설명서는 GitHub 저장소의 help\도구id.md 이다.
     /// 먼저 저장해 둔 것(없으면 exe 안에 넣어 둔 것)을 보여 주고, 뒤에서 새 설명서를 받아 바뀌었으면 다시 그린다.
-    /// 그래서 설명을 고칠 때 샘 도구함 새 버전을 낼 필요가 없고, 인터넷이 끊겨도 볼 수 있다.
+    /// 그래서 설명을 고칠 때 한결 새 버전을 낼 필요가 없고, 인터넷이 끊겨도 볼 수 있다.
     ///
     /// 설명서에 쓸 수 있는 줄:  # 제목   ## 소제목   1. 순서   - 목록   > 주의   [단추 이름](https://주소)   그냥 글
     /// </summary>
@@ -20,6 +20,7 @@ namespace SamDoguham
         private static readonly Dictionary<string, HelpDialog> Open = new Dictionary<string, HelpDialog>(); // 같은 설명서를 두 번 열지 않게
         private readonly Panel _scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Surface };
         private readonly HelpPage _page;
+        private readonly ToolSpec _tool;
         private string _shown;
 
         /// <summary>사용법 창을 연다. 이미 열려 있으면 앞으로 가져온다.</summary>
@@ -42,7 +43,8 @@ namespace SamDoguham
 
         private HelpDialog(ToolSpec tool)
         {
-            Text = tool.Name + " 사용법";
+            _tool = tool;
+            Text = tool.Label() + " 사용법";
             Font = Theme.Body(10.5f);
             BackColor = Theme.Surface;
             ForeColor = Theme.Text;
@@ -58,7 +60,7 @@ namespace SamDoguham
             _page = new HelpPage(GoTo);
 
             string text = Saved(tool.Id);
-            Render(text ?? "# " + tool.Name + "\n설명서를 불러오는 중이에요…");
+            Render(text ?? "# " + tool.Label() + "\n설명서를 불러오는 중이에요…");
             _scroll.Controls.Add(_page);
             Controls.Add(_scroll);   // 다 만든 다음에 붙여야 한 번에 나타난다
             Shown += async (s, e) =>
@@ -74,7 +76,7 @@ namespace SamDoguham
                     Render(fresh);
                 }
                 else if (text == null)
-                    Render("# " + tool.Name + "\n" + (offline
+                    Render("# " + tool.Label() + "\n" + (offline
                         ? "설명서를 받지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요."
                         : "이 도구의 설명서는 아직 준비 중이에요."));
             };
@@ -110,6 +112,9 @@ namespace SamDoguham
         private void Render(string text)
         {
             text = text.Replace("\r\n", "\n").Trim();
+            // 맨 위 제목은 한결에 보이는 이름으로 (설명서 파일의 제목은 예전 이름일 수 있다)
+            int line = text.IndexOf('\n');
+            if (text.StartsWith("# ") && line > 0) text = "# " + _tool.Label() + "\n" + _tool.Desc + text.Substring(line);
             if (text == _shown) return;
             _shown = text;
             _page.SetPage(text);

@@ -99,7 +99,7 @@ namespace SamDoguham
 
         // ── 품의 도우미에서 가져오기 ────────────────────────────
 
-        /// <summary>품의 도우미에는 있고 샘 도구함에는 없는 AI 키들 (회사 id → 키)</summary>
+        /// <summary>품의 도우미에는 있고 한결에는 없는 AI 키들 (회사 id → 키)</summary>
         public static Dictionary<string, string> FindPumuiKeys()
         {
             var result = new Dictionary<string, string>();

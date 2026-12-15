@@ -1,5 +1,5 @@
 COL=dict(sam="#2F6F5E",qr="#1F7A80",pdf="#C2453B",neis="#217346",gong="#2C3E66",han="#2B63C4",att="#25795A",odab="#7A5AA6",sci="#B5781F")
-NAME=dict(sam="샘 도구함",qr="QR 바로가기",pdf="PDF 도구함",neis="성적 분석",gong="공문 도우미",han="한글 도우미",att="체험학습 출석체크",odab="오답노트",sci="나만의 과학실")
+NAME=dict(sam="한결",qr="QR 바로가기",pdf="PDF 도구함",neis="성적 분석",gong="공문 도우미",han="한글 도우미",att="체험학습 출석체크",odab="오답노트",sci="나만의 과학실")
 def mix(a,b,t):
     f=lambda s:[int(s[i:i+2],16) for i in (1,3,5)]
     return "#"+"".join("%02X"%round(x*(1-t)+y*t) for x,y in zip(f(a),f(b)))

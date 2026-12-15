@@ -6,13 +6,14 @@ using System.Windows.Forms;
 namespace SamDoguham
 {
     /// <summary>
-    /// 아이콘 타일 하나 (흰 카드 + 아이콘 + 이름 + 상태 한 줄).
+    /// 아이콘 타일 하나 (흰 카드 + 아이콘 + 이름 + 하는 일 + 상태).
     /// 클릭하면 Activate, 오른쪽 클릭하면 Menu가 열린다.
     /// </summary>
     public class Tile : Control
     {
         public string Title { get; set; } = "";
-        public string Status { get; set; } = "";
+        public string Caption { get; set; } = ""; // 하는 일 (이름 아래 작은 글씨)
+        public string Status { get; set; } = "";  // 설치하기, 업데이트 있음처럼 할 일이 있을 때만
         public string ToolColor { get; set; } = "#5B6770";
         public string Icon { get; set; } = "";
         public string ToolId { get; set; } = ""; // 공식 도구면 id (아이콘 세트에서 그림을 찾는다)
@@ -45,7 +46,7 @@ namespace SamDoguham
         }
 
         /// <summary>화면 배율(DPI)에 맞춰 크기를 정한다.</summary>
-        public void FitSize() => Size = new Size(LogicalToDeviceUnits(156), LogicalToDeviceUnits(150));
+        public void FitSize() => Size = new Size(LogicalToDeviceUnits(156), LogicalToDeviceUnits(158));
 
         protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -91,13 +92,12 @@ namespace SamDoguham
             if (e.KeyCode == Keys.Apps && Menu != null) Menu.Show(this, new Point(Width / 2, Height / 2));
         }
 
-        /// <summary>이름이 한 줄에 다 보이는 글자 크기 (긴 이름은 조금 작게, 9포인트까지)</summary>
-        private float FitName(Graphics g, float room)
+        /// <summary>글이 한 줄에 다 보이는 글자 크기 (길면 least까지 조금씩 줄인다)</summary>
+        private static float Fit(Graphics g, string text, Func<float, Font> font, float size, float least, float room)
         {
-            float size = 12f;
-            for (; size > 9f; size -= 0.5f)
-                using (var f = Theme.Title(size))
-                    if (g.MeasureString(Title ?? "", f).Width <= room) break;
+            for (; size > least; size -= 0.5f)
+                using (var f = font(size))
+                    if (g.MeasureString(text ?? "", f).Width <= room) break;
             return size;
         }
 
@@ -121,8 +121,11 @@ namespace SamDoguham
                 }
             }
 
+            // 이름 아래 두 줄(하는 일, 상태) 중 하나만 있으면 전체를 조금 내려 가운데에 놓는다
+            bool both = !string.IsNullOrEmpty(Caption) && !string.IsNullOrEmpty(Status);
+            float top = (both ? 13 : 21) * s;
             float iconSize = 54 * s;
-            var iconBox = new RectangleF((Width - iconSize) / 2f, 18 * s, iconSize, iconSize);
+            var iconBox = new RectangleF((Width - iconSize) / 2f, top, iconSize, iconSize);
             if (IsAddButton)
             {
                 Theme.DrawTitleText(g, "+", 26, iconBox, Theme.Accent);
@@ -134,24 +137,34 @@ namespace SamDoguham
             }
 
             // 이름
-            var nameRect = new RectangleF(6 * s, 80 * s, Width - 12 * s, 26 * s);
-            Theme.DrawTitleText(g, Title, FitName(g, nameRect.Width), nameRect, Faded ? Theme.SubText : Theme.Text);
+            g.TextRenderingHint = Theme.TextHint;
+            var nameRect = new RectangleF(6 * s, top + 60 * s, Width - 12 * s, 26 * s);
+            Theme.DrawTitleText(g, Title, Fit(g, Title, Theme.Title, 12.5f, 9, nameRect.Width), nameRect, Faded ? Theme.SubText : Theme.Text);
+
+            // 하는 일
+            float next = top + 87 * s;
+            if (!string.IsNullOrEmpty(Caption))
+            {
+                var capRect = new RectangleF(4 * s, next, Width - 8 * s, 20 * s);
+                Theme.DrawText(g, Caption, Theme.Current, Fit(g, Caption, x => Theme.Body(x), 9, 7.5f, capRect.Width), false, capRect, Theme.SubText, StringAlignment.Center);
+                next += 23 * s;
+            }
 
             // 상태 한 줄 (업데이트 있음이면 색 띠)
             if (!string.IsNullOrEmpty(Status))
             {
-                g.TextRenderingHint = Theme.TextHint;
                 float textWidth;
                 using (var f = Theme.Body(8.5f)) textWidth = g.MeasureString(Status, f).Width;
                 int w = Math.Min((int)textWidth + (int)(14 * s), Width - (int)(12 * s));
-                var chip = new Rectangle((Width - w) / 2, (int)(110 * s), w, (int)(22 * s));
+                var chip = new Rectangle((Width - w) / 2, (int)next, w, (int)(22 * s));
                 if (Highlight)
                 {
                     using (var path = Theme.Rounded(chip, 11 * s))
                     using (var b = new SolidBrush(Theme.NoticeSoft))
                         g.FillPath(b, path);
                 }
-                Theme.DrawText(g, Status, Theme.Current, 8.5f, false, chip, Highlight ? Theme.Notice : Theme.SubText, StringAlignment.Center);
+                if (Highlight) UpdateBadge.Draw(g, new RectangleF(Width - 30 * s, 8 * s, 20 * s, 20 * s), "1", 9f);
+                Theme.DrawText(g, Status, Theme.Current, 8.5f, false, chip, Highlight ? Theme.Notice : both ? Theme.Accent : Theme.SubText, StringAlignment.Center);
             }
         }
     }

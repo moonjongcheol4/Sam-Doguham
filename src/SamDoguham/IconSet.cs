@@ -16,7 +16,7 @@ namespace SamDoguham
     /// </summary>
     public class IconSet
     {
-        public const string Launcher = "sam";   // 샘 도구함 자신의 그림 이름
+        public const string Launcher = "sam";   // 한결 자신의 그림 이름
 
         public string Id, Name, Hint;
 

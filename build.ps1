@@ -1,4 +1,4 @@
-﻿# 샘 도구함 - 빌드 스크립트
+﻿# 한결 - 빌드 스크립트
 # 사용법: 이 폴더에서 PowerShell을 열고  .\build.ps1
 # 결과물: dist\SamDoguham.exe  (이 파일 하나만 배포하면 됩니다)
 #

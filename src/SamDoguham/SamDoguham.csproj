@@ -14,13 +14,13 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('icon.ico')">icon.ico</ApplicationIcon>
 
-    <Product>샘 도구함</Product>
-    <AssemblyTitle>샘 도구함</AssemblyTitle>
+    <Product>한결</Product>
+    <AssemblyTitle>한결</AssemblyTitle>
     <Description>선생님이 만든 도구를 한 화면에서 설치·업데이트·실행하는 프로그램</Description>
     <Company>moonjongcheol4</Company>
     <Copyright>MIT License</Copyright>
-    <!-- 새 버전을 낼 때 이 숫자 하나만 올린다. GitHub 태그(v1.0.7)와 꼭 같게! -->
-    <Version>1.0.7</Version>
+    <!-- 새 버전을 낼 때 이 숫자 하나만 올린다. GitHub 태그(v1.1.0)와 꼭 같게! -->
+    <Version>1.1.0</Version>
 
     <!-- 작은 exe 하나로 만들기 위한 설정 -->
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>

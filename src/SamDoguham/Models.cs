@@ -19,8 +19,9 @@ namespace SamDoguham
     public class ToolSpec
     {
         public string Id { get; set; }        // 영어 소문자 이름 (한 번 정하면 바꾸지 않기)
-        public string Name { get; set; }      // 화면에 보이는 이름
-        public string Desc { get; set; }      // 짧은 설명 (타일 아래 작은 글씨)
+        public string Name { get; set; }      // 예전 이름 (1.0.7 이하에서 보이는 이름)
+        public string Title { get; set; }     // 화면에 보이는 이름 (1.1.0부터, 비우면 Name)
+        public string Desc { get; set; }      // 하는 일 (타일의 이름 아래 작은 글씨)
         public string Tab { get; set; }       // "work"(업무 도구) 또는 "lesson"(수업 도구)
         public string Kind { get; set; }      // "app"(설치형), "web"(웹), "soon"(준비 중)
         public string Repo { get; set; }      // GitHub 저장소 이름 (app일 때)
@@ -31,6 +32,7 @@ namespace SamDoguham
         public string Color { get; set; }     // 아이콘 바탕색 "#RRGGBB"
         public string Icon { get; set; }      // 그림 이름, 또는 "T:품"처럼 글자 한 자
 
+        public string Label() => string.IsNullOrWhiteSpace(Title) ? Name : Title;
         public bool IsZip() => string.Equals(Package, "zip", StringComparison.OrdinalIgnoreCase);
     }
 

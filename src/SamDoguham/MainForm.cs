@@ -11,13 +11,13 @@ using System.Windows.Forms;
 namespace SamDoguham
 {
     /// <summary>
-    /// 샘 도구함 메인 화면.
+    /// 한결 메인 화면.
     ///  ┌ 머리줄: 제목 · [새로 확인] [목록 편집] [설정] [도움말]
-    ///  ├ 새 버전 알림 줄 (샘 도구함 새 버전이 있을 때만)
+    ///  ├ 새 버전 알림 줄 (한결 새 버전이 있을 때만)
     ///  ├ 탭: 업무 도구 | 수업 도구 | 내 목록 | + 탭   (탭은 사용자가 이름·순서·추가·삭제 가능)
     ///  ├ 본문 (탭마다 다른 화면)
     ///  └ 상태 표시줄
-    /// 1.1의 달력·급식, 1.2의 부서 업무 칸은 _calendarSlot, _lunchSlot에 들어갈 예정 (지금은 숨김).
+    /// 1.2의 달력·급식, 1.3의 부서 업무 칸은 _calendarSlot, _lunchSlot에 들어갈 예정 (지금은 숨김).
     /// </summary>
     public class MainForm : Form
     {
@@ -26,13 +26,19 @@ namespace SamDoguham
         private readonly FlowLayoutPanel _tabBar = new FlowLayoutPanel { Dock = DockStyle.Top, WrapContents = false, AutoScroll = false };
         private readonly Dictionary<string, FlowLayoutPanel> _areas = new Dictionary<string, FlowLayoutPanel>(); // 탭 id → 타일 칸
         private readonly Dictionary<string, Control> _pages = new Dictionary<string, Control>();          // 탭 id → 화면
-        private readonly Panel _calendarSlot = new Panel { Dock = DockStyle.Fill, Visible = false }; // 1.1 달력·1.2 부서 업무 자리
-        private readonly Panel _lunchSlot = new Panel { Dock = DockStyle.Fill, Visible = false };    // 1.1 급식 자리
+        private readonly Panel _calendarSlot = new Panel { Dock = DockStyle.Fill, Visible = false }; // 1.2 달력·1.3 부서 업무 자리
+        private readonly Panel _lunchSlot = new Panel { Dock = DockStyle.Fill, Visible = false };    // 1.2 급식 자리
         private Panel _lessonSection;                       // "내 수업 자료" 묶음 (지정한 탭에 붙음)
         private readonly TreeView _lessonTree = new TreeView();
         private readonly Label _lessonInfo = new SmoothLabel();
+        private readonly FlowLayoutPanel _lessonKinds = new FlowLayoutPanel { Dock = DockStyle.Top, WrapContents = false };
+        private List<string> _lessonFiles = new List<string>();
+        private string _lessonKind;   // 골라 보는 종류 (null이면 전체)
         private readonly Label _status = new SmoothLabel();
         private Button _refreshButton, _editButton;
+        private readonly UpdateBadge _badge = new UpdateBadge();
+        private readonly System.Windows.Forms.Timer _auto = new System.Windows.Forms.Timer(); // 켜 둔 동안 가끔 저절로 확인
+        private int _retry;          // 저절로 확인이 잇달아 실패한 횟수
         private readonly Panel _updateBar = new Panel { Dock = DockStyle.Top, Visible = false };
         private readonly Label _updateText = new SmoothLabel();
         private Button _updateButton;
@@ -50,7 +56,7 @@ namespace SamDoguham
 
         public MainForm()
         {
-            Text = "샘 도구함";
+            Text = "한결 · " + Slogan;
             Font = Theme.Body(10);
             BackColor = Theme.Back;
             ForeColor = Theme.Text;
@@ -72,11 +78,20 @@ namespace SamDoguham
             Shown += async (s, e) =>
             {
                 _ = SelfUpdate.CleanUpAsync();
+                Startup.FixPath();
+                ShowBadges();
                 if (warning != null) Note(warning);
                 _ = ScanLessonsAsync();
                 ShowUpdateBar();
                 await RefreshAsync(force: false);
             };
+            _auto.Tick += async (s, e) =>
+            {
+                if (InTheMiddle()) { Again(1); return; }
+                await RefreshAsync(force: false);
+            };
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPower;
+            Disposed += (s, e) => { _auto.Dispose(); Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPower; };
             FormClosing += (s, e) =>
             {
                 if (_busy && _installing)
@@ -87,7 +102,32 @@ namespace SamDoguham
             };
         }
 
+        private const string Slogan = "선생님 업무 도구";   // 이름 옆 작은 설명
+
         private int Px(int n) => LogicalToDeviceUnits(n);
+
+        // ── 저절로 확인하기 ──
+
+        /// <summary>minutes분 뒤에 저절로 다시 확인한다.</summary>
+        private void Again(int minutes)
+        {
+            if (IsDisposed) return;
+            _auto.Stop();
+            _auto.Interval = minutes * 60 * 1000;
+            _auto.Start();
+        }
+
+        /// <summary>끌고 있거나 메뉴·안내 창이 열려 있으면 화면을 바꾸지 않고 기다린다.</summary>
+        private bool InTheMiddle() =>
+            _busy || _editing || MouseButtons != MouseButtons.None || !CanFocus ||
+            _areas.Values.Any(a => a.Controls.OfType<Tile>().Any(x => x.Menu != null && x.Menu.Visible));
+
+        /// <summary>노트북을 덮었다 열면(절전에서 깨면) 인터넷이 붙을 때쯤 확인한다.</summary>
+        private void OnPower(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+        {
+            if (e.Mode != Microsoft.Win32.PowerModes.Resume) return;
+            try { BeginInvoke(new Action(() => Again(1))); } catch (InvalidOperationException) { }
+        }
 
         /// <summary>창·작업 표시줄 아이콘을 고른 세트로 바꾼다.</summary>
         private void ShowWindowIcon()
@@ -133,7 +173,7 @@ namespace SamDoguham
         }
 
         private string NameOf(ToolSpec t) =>
-            _settings.NameOf.TryGetValue(t.Id, out var name) && !string.IsNullOrWhiteSpace(name) ? name : t.Name;
+            _settings.NameOf.TryGetValue(t.Id, out var name) && !string.IsNullOrWhiteSpace(name) ? name : t.Label();
 
         /// <summary>탭이 바뀌면 탭 줄과 화면을 새로 만든다.</summary>
         private void RebuildTabs()
@@ -156,6 +196,8 @@ namespace SamDoguham
                 };
                 label.Paint += (s, e) =>
                 {
+                    if (Updates().Any(u => u.Tool.Id != SelfUpdate.Key && TabOf(u.Tool) == tab.Id))
+                        UpdateBadge.Draw(e.Graphics, new RectangleF(label.Width - Px(15), Px(9), Px(8), Px(8)), "", 1);
                     if (_tab != tab.Id) return;
                     using (var b = new SolidBrush(Theme.Accent))
                         e.Graphics.FillRectangle(b, Px(16), label.Height - Px(3), label.Width - Px(32), Px(3));
@@ -264,7 +306,7 @@ namespace SamDoguham
 
             // 머리줄
             var header = new Panel { Dock = DockStyle.Top, Height = Px(64), Padding = new Padding(Px(22), Px(12), Px(18), 0) };
-            var title = new SmoothLabel { Text = "샘 도구함", AutoSize = true, Font = Theme.Title(20), ForeColor = Theme.Text, Dock = DockStyle.Left };
+            var title = new SmoothLabel { Text = "한결", AutoSize = true, Font = Theme.Title(20), ForeColor = Theme.Text, Dock = DockStyle.Left };
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, Padding = new Padding(0, Px(6), 0, 0) };
             _refreshButton = Theme.FlatButton("새로 확인");
             _refreshButton.Click += async (s, e) => await RefreshAsync(force: true);
@@ -274,8 +316,13 @@ namespace SamDoguham
             settings.Click += (s, e) => ShowSettings();
             var help = Theme.FlatButton("도움말");
             help.Click += (s, e) => ShowHelp();
-            buttons.Controls.AddRange(new Control[] { _refreshButton, _editButton, settings, help });
+            _badge.Margin = new Padding(0, Px(4), Px(4), 0);
+            _badge.Click += (s, e) => UpdateMenu().Show(_badge, new Point(0, _badge.Height + Px(2)));
+            buttons.Controls.AddRange(new Control[] { _badge, _refreshButton, _editButton, settings, help });
             header.Controls.Add(buttons);
+            // 이름 오른쪽에 작은 설명. 나중에 넣은 것이 왼쪽 끝에 붙으므로 설명을 먼저 넣는다.
+            var slogan = new SmoothLabel { Text = Slogan, AutoSize = true, Font = Theme.Body(10.5f), ForeColor = Theme.SubText, Dock = DockStyle.Left, Padding = new Padding(Px(6), Px(13), 0, 0) };
+            header.Controls.Add(slogan);
             header.Controls.Add(title);
 
             // 나중에 추가한 것이 바깥쪽에 붙는다 → 머리줄이 맨 위
@@ -287,7 +334,7 @@ namespace SamDoguham
             Controls.Add(header);
         }
 
-        /// <summary>탭마다 화면을 만든다. 첫 탭에는 (1.1) 달력·급식 자리, 지정한 탭에는 "내 수업 자료"가 붙는다.</summary>
+        /// <summary>탭마다 화면을 만든다. 첫 탭에는 (1.2) 달력·급식 자리, 지정한 탭에는 "내 수업 자료"가 붙는다.</summary>
         private void BuildPages()
         {
             _body.SuspendLayout();
@@ -320,12 +367,12 @@ namespace SamDoguham
                 Control page = content;
                 if (def.Id == FirstTab)
                 {
-                    // 왼쪽: 도구 / 오른쪽: (1.1) 달력 / 왼쪽 아래: (1.1) 급식
+                    // 왼쪽: 도구 / 오른쪽: (1.2) 달력 / 왼쪽 아래: (1.2) 급식
                     var grid = new TableLayoutPanel { ColumnCount = 2, RowCount = 2 };
                     grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-                    grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));   // 1.1에서 달력 너비로 바꿈
+                    grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));   // 1.2에서 달력 너비로 바꿈
                     grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-                    grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));         // 1.1에서 급식 높이로 바꿈
+                    grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));         // 1.2에서 급식 높이로 바꿈
                     content.Dock = DockStyle.Fill;
                     grid.Controls.Add(content, 0, 0);
                     grid.Controls.Add(_lunchSlot, 0, 1);
@@ -392,6 +439,10 @@ namespace SamDoguham
             treeBox.Controls.Add(_lessonTree);
 
             section.Controls.Add(treeBox);
+            _lessonKinds.Height = Px(40);
+            _lessonKinds.Padding = new Padding(Px(4), Px(2), 0, 0);
+            _lessonKinds.Visible = false;
+            section.Controls.Add(_lessonKinds);
             section.Controls.Add(_lessonInfo);
             section.Controls.Add(head);
             return section;
@@ -422,6 +473,7 @@ namespace SamDoguham
         {
             foreach (var def in _settings.Tabs)
                 if (_areas.TryGetValue(def.Id, out var area)) RenderTab(area, def.Id);
+            ShowBadges();
         });
 
         private static void Replace(FlowLayoutPanel area, IEnumerable<Control> items)
@@ -467,7 +519,8 @@ namespace SamDoguham
                     tile.Activate += async (s, e) => await ActivateToolAsync(tool);
                     tile.Menu = ToolMenu(tool);
                 }
-                if (!string.IsNullOrEmpty(t.Desc)) _tips.SetToolTip(tile, t.Desc);
+                var have = t.Kind == "app" ? Store.GetInstalled(t) : null;
+                _tips.SetToolTip(tile, have != null ? t.Label() + " " + have.Tag + " 설치됨" : t.Desc ?? "");
                 MakeDraggable(tile, "tool:" + t.Id, tabId);
                 tiles.Add(tile);
             }
@@ -666,11 +719,12 @@ namespace SamDoguham
         /// <summary>도구 상태에 따라 타일 아래 글씨를 정한다.</summary>
         private void DescribeTile(Tile tile, ToolSpec t)
         {
+            tile.Caption = t.Desc ?? "";
             if (t.Kind == "soon") { tile.Status = "준비 중"; tile.Faded = true; return; }
             if (t.Kind == "web")
             {
                 bool ready = Store.IsWeb(t.Url);
-                tile.Status = ready ? "웹에서 열기" : "주소 준비 중";
+                tile.Status = ready ? "" : "준비 중";
                 tile.Faded = !ready;
                 return;
             }
@@ -679,7 +733,7 @@ namespace SamDoguham
             if (installed != null)
             {
                 if (IsNewer(pkg, installed)) { tile.Status = "업데이트 있음 " + pkg.Tag; tile.Highlight = true; }
-                else tile.Status = installed.Tag;
+                else tile.Status = "";   // 설치돼 있고 최신이면 조용히 (버전은 마우스를 올리면 나온다)
             }
             else if (pkg != null) tile.Status = "설치하기 · " + pkg.Tag;
             else if (_releases.Errors.ContainsKey(t.Id)) { tile.Status = "확인 안 됨"; tile.Faded = true; }
@@ -710,7 +764,7 @@ namespace SamDoguham
                 if (pkg != null && (installed == null || IsNewer(pkg, installed)))
                     m.Items.Add(installed == null ? "설치" : "업데이트 (" + pkg.Tag + ")", null, async (s, e) => await InstallAsync(t, pkg, runAfter: false));
                 if (_releases.Errors.TryGetValue(t.Id, out var err))
-                    m.Items.Add("확인 안 된 이유 보기", null, (s, e) => Note(t.Name + "\n\n" + err));
+                    m.Items.Add("확인 안 된 이유 보기", null, (s, e) => Note(t.Label() + "\n\n" + err));
                 if (installed != null) m.Items.Add("설치 폴더 열기", null, (s, e) => OpenTarget(Path.GetDirectoryName(Store.ExeFullPath(t, installed))));
                 m.Items.Add("배포 페이지 열기", null, (s, e) => OpenTarget($"https://github.com/{Store.Owner}/{t.Repo}/releases"));
             }
@@ -773,7 +827,7 @@ namespace SamDoguham
             {
                 string name = Dialogs.Input(this, "새 이름을 적어 주세요.", NameOf(t));
                 if (name == null) return;
-                if (name == t.Name) _settings.NameOf.Remove(t.Id); else _settings.NameOf[t.Id] = name;
+                if (name == t.Label()) _settings.NameOf.Remove(t.Id); else _settings.NameOf[t.Id] = name;
                 SaveSettings();
             });
             if (_settings.TabOf.ContainsKey(t.Id) || _settings.NameOf.ContainsKey(t.Id))
@@ -813,11 +867,11 @@ namespace SamDoguham
 
         private async Task ActivateToolAsync(ToolSpec t)
         {
-            if (t.Kind == "soon") { Note($"'{t.Name}'은(는) 아직 준비 중이에요."); return; }
+            if (t.Kind == "soon") { Note($"'{t.Label()}'은(는) 아직 준비 중이에요."); return; }
             if (t.Kind == "web")
             {
                 if (Store.IsWeb(t.Url)) OpenTarget(t.Url);
-                else Note($"'{t.Name}' 주소가 아직 등록되지 않았어요.");
+                else Note($"'{t.Label()}' 주소가 아직 등록되지 않았어요.");
                 return;
             }
 
@@ -841,7 +895,7 @@ namespace SamDoguham
             if (pkg != null) { await InstallAsync(t, pkg, runAfter: true); return; }
 
             if (_releases.Errors.TryGetValue(t.Id, out var err))
-                Note($"'{t.Name}'을(를) 설치할 수 없어요.\n\n{err}");
+                Note($"'{t.Label()}'을(를) 설치할 수 없어요.\n\n{err}");
             else
                 Note("아직 최신 버전을 확인하지 못했어요. 위의 [새로 확인]을 눌러 주세요.");
         }
@@ -852,7 +906,7 @@ namespace SamDoguham
             if (ask)
             {
                 double mb = pkg.Size / 1048576.0;
-                if (!Confirm($"'{t.Name}' {pkg.Tag}을(를) 설치할까요?\n\n" +
+                if (!Confirm($"'{t.Label()}' {pkg.Tag}을(를) 설치할까요?\n\n" +
                              $"받을 파일: {pkg.AssetName} ({mb:0.#} MB)\n" +
                              $"받는 곳: github.com/{Store.Owner}/{t.Repo}\n\n" +
                              "받은 파일이 GitHub에 올라간 파일과 똑같은지 확인한 뒤 설치합니다.")) return;
@@ -860,17 +914,17 @@ namespace SamDoguham
 
             _busy = _installing = true;
             _refreshButton.Enabled = false;
-            var progress = new Progress<int>(p => _status.Text = $"{t.Name} 내려받는 중… {p}%");
+            var progress = new Progress<int>(p => _status.Text = $"{t.Label()} 내려받는 중… {p}%");
             try
             {
                 var receipt = await GitHub.InstallAsync(t, pkg, progress);
-                _status.Text = $"{t.Name} {pkg.Tag} 설치를 마쳤습니다.";
+                _status.Text = $"{t.Label()} {pkg.Tag} 설치를 마쳤습니다.";
                 RenderAll();
                 if (runAfter) Launch(t, receipt);
             }
             catch (Exception ex)
             {
-                _status.Text = $"{t.Name} 설치를 마치지 못했습니다.";
+                _status.Text = $"{t.Label()} 설치를 마치지 못했습니다.";
                 Note(Friendly(ex, "설치하지 못했습니다."));
             }
             finally
@@ -888,7 +942,7 @@ namespace SamDoguham
             try
             {
                 Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
-                _status.Text = $"{t.Name}을(를) 실행했습니다.";
+                _status.Text = $"{t.Label()}을(를) 실행했습니다.";
             }
             catch (Exception)
             {
@@ -906,18 +960,19 @@ namespace SamDoguham
             _busy = true;
             _refreshButton.Enabled = false;
             var notes = new List<string>();
+            int missed = 0;
             try
             {
                 // 1) 도구 목록
                 _status.Text = "도구 목록을 확인하는 중…";
                 var skipped = new List<string>();
                 try { _catalog = await GitHub.FetchCatalogAsync(skipped); }
-                catch (Exception ex) { notes.Add(Friendly(ex, "도구 목록을 받지 못해 저장된 목록을 씁니다.")); }
+                catch (Exception ex) { missed++; notes.Add(Friendly(ex, "도구 목록을 받지 못해 저장된 목록을 씁니다.")); }
                 if (skipped.Count > 0) notes.Add($"도구 목록에서 {skipped.Count}개를 건너뜀 ({string.Join(", ", skipped)})");
 
-                // 2) 최신 버전: 6시간 안에 확인했으면 저장된 결과를 쓴다 (GitHub 확인 한도 아끼기)
+                // 2) 최신 버전: 저절로 할 때는 가볍게, [새로 확인]을 누르면 자세히 확인한다
                 var apps = _catalog.Tools.Where(t => t.Kind == "app").ToList();
-                var checks = apps.Concat(new[] { SelfUpdate.Spec }).ToList(); // 샘 도구함 자신도 같이 확인
+                var checks = apps.Concat(new[] { SelfUpdate.Spec }).ToList(); // 한결 자신도 같이 확인
                 bool fresh = Store.IsFresh(_releases);
                 var toCheck = force || !fresh
                     ? checks
@@ -927,34 +982,41 @@ namespace SamDoguham
                 {
                     _status.Text = "최신 버전을 확인하는 중…";
                     RenderAll();
-                    var next = force || !fresh ? new ReleaseCache() : _releases;
+                    // 확인하지 못한 도구는 지난번에 알아낸 것을 그대로 쓴다
+                    var next = new ReleaseCache();
+                    foreach (var t in checks)
+                    {
+                        if (_releases.Packages.TryGetValue(t.Id, out var p)) next.Packages[t.Id] = p;
+                        else if (_releases.Errors.TryGetValue(t.Id, out var e)) next.Errors[t.Id] = e;
+                    }
                     using (var gate = new SemaphoreSlim(3))
                     {
                         var jobs = toCheck.Select(async t =>
                         {
                             await gate.WaitAsync();
-                            try { return (t.Id, Pkg: await GitHub.CheckAsync(t), Err: (string)null); }
+                            _releases.Packages.TryGetValue(t.Id, out var known);
+                            try { return (t.Id, Pkg: force ? await GitHub.CheckAsync(t) : await GitHub.CheckLightAsync(t, known), Err: (string)null); }
                             catch (Exception ex) { return (t.Id, Pkg: (PackageInfo)null, Err: Friendly(ex, "확인하지 못했습니다.")); }
                             finally { gate.Release(); }
                         }).ToList();
                         foreach (var r in await Task.WhenAll(jobs))
                         {
-                            next.Packages.Remove(r.Id);
-                            next.Errors.Remove(r.Id);
-                            if (r.Pkg != null) next.Packages[r.Id] = r.Pkg; else next.Errors[r.Id] = r.Err;
+                            if (r.Pkg == null) missed++;
+                            if (r.Pkg != null) { next.Packages[r.Id] = r.Pkg; next.Errors.Remove(r.Id); }
+                            else if (!next.Packages.ContainsKey(r.Id)) next.Errors[r.Id] = r.Err;
                         }
                     }
-                    // 한도에 걸린 결과는 오래 저장하지 않도록, 모두 실패했으면 확인 시각을 남기지 않는다
-                    if (next.Packages.Count > 0 || toCheck.Count < checks.Count) next.CheckedAt = DateTime.UtcNow.ToString("o");
+                    // 하나라도 못 했으면 확인 시각을 남기지 않아서, 잠시 뒤에 다시 확인한다
+                    if (missed == 0) next.CheckedAt = DateTime.UtcNow.ToString("o");
                     _releases = next;
                     try { Store.WriteJson(Store.ReleaseFile, _releases); } catch (Exception) { }
                 }
 
-                int updates = apps.Count(t => IsNewer(_releases.Packages.TryGetValue(t.Id, out var p) ? p : null, Store.GetInstalled(t)));
-                string summary = updates > 0 ? $"업데이트할 도구가 {updates}개 있어요." : "모든 도구가 최신 상태입니다.";
+                int updates = Updates().Count;
+                string summary = updates > 0 ? $"업데이트할 것이 {updates}개 있어요. 빨간 숫자를 눌러 보세요." : "모든 도구가 최신 상태입니다.";
                 int failed = _releases.Errors.Keys.Count(id => id != SelfUpdate.Key);
                 if (failed > 0) summary += $" (확인 안 된 도구 {failed}개 · 오른쪽 클릭으로 이유 보기)";
-                if (force && _releases.Errors.ContainsKey(SelfUpdate.Key)) notes.Add("샘 도구함 새 버전은 확인하지 못했어요.");
+                if (force && missed > 0) notes.Add($"{missed}개는 지금 확인하지 못했어요. 잠시 뒤에 저절로 다시 확인할게요.");
                 if (force) _updateLater = false;
                 ShowUpdateBar();
                 _status.Text = string.Join("  ", new[] { summary }.Concat(notes));
@@ -964,11 +1026,63 @@ namespace SamDoguham
                 _busy = false;
                 _refreshButton.Enabled = true;
                 RenderAll();
+                // 아침에 컴퓨터를 막 켜서 인터넷이 늦게 붙는 일이 많다: 1분 뒤, 5분 뒤에 다시. 잘 됐으면 3시간마다.
+                _retry = missed > 0 ? _retry + 1 : 0;
+                Again(_retry == 0 ? 180 : _retry == 1 ? 1 : _retry == 2 ? 5 : 60);
             }
         }
 
         // ════════════════════════════════════════════════════════
-        //  샘 도구함 자기 업데이트
+        //  업데이트 알림 (빨간 숫자)
+        // ════════════════════════════════════════════════════════
+
+        private class UpdateItem { public ToolSpec Tool; public PackageInfo Pkg; public string From; }
+
+        /// <summary>업데이트할 수 있는 것 (숨긴 도구는 빼고, 한결 자신도 넣는다)</summary>
+        private List<UpdateItem> Updates()
+        {
+            var list = new List<UpdateItem>();
+            if (_releases.Packages.TryGetValue(SelfUpdate.Key, out var self) && SelfUpdate.IsNewer(self))
+                list.Add(new UpdateItem { Tool = SelfUpdate.Spec, Pkg = self, From = "v" + SelfUpdate.CurrentText });
+            foreach (var t in OrderedTools().Where(x => x.Kind == "app" && !_settings.Hidden.Contains(x.Id)))
+            {
+                var have = Store.GetInstalled(t);
+                if (have != null && _releases.Packages.TryGetValue(t.Id, out var pkg) && IsNewer(pkg, have))
+                    list.Add(new UpdateItem { Tool = t, Pkg = pkg, From = have.Tag });
+            }
+            return list;
+        }
+
+        private string UpdateName(UpdateItem u) => u.Tool.Id == SelfUpdate.Key ? u.Tool.Name : NameOf(u.Tool);
+
+        /// <summary>빨간 숫자를 지금 상태에 맞춘다: 머리줄, 탭 이름, 작업 표시줄 아이콘</summary>
+        private void ShowBadges()
+        {
+            var list = Updates();
+            _badge.Count = list.Count;
+            _tips.SetToolTip(_badge, $"업데이트할 수 있어요 ({list.Count})\n\n" +
+                string.Join("\n", list.Select(u => $"· {UpdateName(u)}   {u.From} → {u.Pkg.Tag}")) + "\n\n누르면 골라서 업데이트해요");
+            foreach (Control c in _tabBar.Controls) c.Invalidate();
+            TaskbarBadge.Show(this, list.Count);
+        }
+
+        private ContextMenuStrip UpdateMenu()
+        {
+            var m = Theme.NewMenu();
+            foreach (var u in Updates())
+            {
+                var item = u;
+                m.Items.Add($"{UpdateName(u)}  {u.From} → {u.Pkg.Tag}  업데이트", null, async (s, e) =>
+                {
+                    if (item.Tool.Id == SelfUpdate.Key) await UpdateSelfAsync();
+                    else await InstallAsync(item.Tool, item.Pkg, runAfter: false, ask: false);
+                });
+            }
+            return m;
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  한결 자기 업데이트
         // ════════════════════════════════════════════════════════
 
         private Panel BuildUpdateBar()
@@ -1000,7 +1114,7 @@ namespace SamDoguham
         {
             _releases.Packages.TryGetValue(SelfUpdate.Key, out var pkg);
             bool show = !_updateLater && SelfUpdate.IsNewer(pkg);
-            if (show) _updateText.Text = $"샘 도구함 새 버전이 나왔어요: {pkg.Tag} (지금 버전: v{SelfUpdate.CurrentText})";
+            if (show) _updateText.Text = $"한결 새 버전이 나왔어요: {pkg.Tag} (지금 버전: v{SelfUpdate.CurrentText})";
             _updateBar.Visible = show;
         }
 
@@ -1011,7 +1125,7 @@ namespace SamDoguham
 
             _busy = _installing = true;
             _refreshButton.Enabled = _updateButton.Enabled = false;
-            var progress = new Progress<int>(p => _status.Text = $"샘 도구함 새 버전 내려받는 중… {p}%");
+            var progress = new Progress<int>(p => _status.Text = $"한결 새 버전 내려받는 중… {p}%");
             string problem = null;
             try
             {
@@ -1027,9 +1141,9 @@ namespace SamDoguham
                 _refreshButton.Enabled = _updateButton.Enabled = true;
             }
 
-            if (problem == null) { Close(); return; } // 새 샘 도구함이 이어서 켜진다
+            if (problem == null) { Close(); return; } // 새 한결이 이어서 켜진다
 
-            _status.Text = "샘 도구함 업데이트를 마치지 못했습니다.";
+            _status.Text = "한결 업데이트를 마치지 못했습니다.";
             if (Dialogs.Ask(this, problem + "\n\n배포 페이지에서 직접 받을 수도 있어요.", "확인", "배포 페이지 열기") == 1)
                 OpenTarget(SelfUpdate.ReleasePage);
         }
@@ -1128,7 +1242,7 @@ namespace SamDoguham
         {
             using (var d = new FolderBrowserDialog
             {
-                Description = "HTML 수업 자료가 들어 있는 폴더를 골라 주세요. (학년·단원 폴더가 있는 맨 위 폴더)",
+                Description = "수업 자료가 들어 있는 폴더를 골라 주세요. (학년·단원 폴더가 있는 맨 위 폴더)",
                 ShowNewFolderButton = false,
                 SelectedPath = _settings.LessonFolder
             })
@@ -1146,24 +1260,27 @@ namespace SamDoguham
             var run = new CancellationTokenSource();
             _lessonScan = run;
             _lessonTree.Nodes.Clear();
+            _lessonFiles = new List<string>();
+            ShowLessonKinds();
 
             string root = _settings.LessonFolder;
             if (string.IsNullOrEmpty(root))
             {
-                _lessonInfo.Text = "[폴더 연결]을 눌러 HTML 수업 자료 폴더를 연결하면, 여기서 한 번 클릭으로 열 수 있어요.";
+                _lessonInfo.Text = "[폴더 연결]을 눌러 수업 자료 폴더를 연결하면, 여기서 한 번 클릭으로 열 수 있어요.";
                 return;
             }
             _lessonInfo.Text = "수업 자료를 찾는 중…";
             try
             {
-                var files = await Task.Run(() => FindLessons(root, run.Token), run.Token);
+                var files = await Task.Run(() => LessonFiles.Find(root, run.Token), run.Token);
                 if (run.IsCancellationRequested || IsDisposed) return;
-                _lessonTree.BeginUpdate();
-                foreach (var f in files.Take(2000)) AddLessonNode(root, f);
-                _lessonTree.EndUpdate();
+                _lessonFiles = files.Take(LessonFiles.Limit).ToList();
+                if (_lessonFiles.All(f => LessonFiles.KindOf(f) != _lessonKind)) _lessonKind = null;
+                ShowLessonKinds();
+                ShowLessonTree(root);
                 _lessonInfo.Text = files.Count == 0
-                    ? $"{root} 에서 HTML 파일을 찾지 못했습니다."
-                    : $"{root}  ·  자료 {files.Count:N0}개  ·  파일을 한 번 누르면 열려요";
+                    ? $"{root} 에서 수업 자료(HTML·PPT·PDF·한글 등)를 찾지 못했습니다."
+                    : $"{root}  ·  자료 {_lessonFiles.Count:N0}개{(files.Count > _lessonFiles.Count ? "까지만 보여요" : "")}  ·  파일을 한 번 누르면 열려요";
             }
             catch (OperationCanceledException) { }
             catch (Exception)
@@ -1172,33 +1289,37 @@ namespace SamDoguham
             }
         }
 
-        private static List<string> FindLessons(string root, CancellationToken token)
+        /// <summary>전체 · HTML · PPT … 단추. 두 종류 이상 있을 때만 보인다.</summary>
+        private void ShowLessonKinds()
         {
-            if (!Directory.Exists(root)) throw new DirectoryNotFoundException();
-            var result = new List<string>();
-            void Walk(string dir, int depth)
+            while (_lessonKinds.Controls.Count > 0) _lessonKinds.Controls[0].Dispose();
+            var have = LessonFiles.Kinds.Select(k => (Kind: k, Count: _lessonFiles.Count(f => LessonFiles.KindOf(f) == k))).Where(x => x.Count > 0).ToList();
+            _lessonKinds.Visible = have.Count > 1;
+            if (have.Count < 2) return;
+            void Add(string text, string kind)
             {
-                token.ThrowIfCancellationRequested();
-                if (depth > 12 || result.Count > 2000) return;
-                try
+                var b = Theme.FlatButton(text, primary: _lessonKind == kind);
+                b.Click += (s, e) =>
                 {
-                    foreach (var f in Directory.GetFiles(dir))
-                    {
-                        string ext = Path.GetExtension(f).ToLowerInvariant();
-                        if (ext == ".html" || ext == ".htm") result.Add(f);
-                    }
-                    foreach (var d in Directory.GetDirectories(dir))
-                    {
-                        var attr = File.GetAttributes(d);
-                        if ((attr & (FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
-                        Walk(d, depth + 1);
-                    }
-                }
-                catch (UnauthorizedAccessException) { }
-                catch (IOException) { }
+                    _lessonKind = kind;
+                    ShowLessonTree(_settings.LessonFolder);
+                    BeginInvoke(new Action(ShowLessonKinds));   // 누른 단추를 그 자리에서 지우지 않도록 조금 뒤에
+                };
+                _lessonKinds.Controls.Add(b);
             }
-            Walk(root, 0);
-            return result.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToList();
+            Add($"전체 {_lessonFiles.Count}", null);
+            foreach (var x in have) Add($"{x.Kind} {x.Count}", x.Kind);
+        }
+
+        private void ShowLessonTree(string root)
+        {
+            var files = _lessonFiles.Where(f => _lessonKind == null || LessonFiles.KindOf(f) == _lessonKind).ToList();
+            _lessonTree.BeginUpdate();
+            _lessonTree.Nodes.Clear();
+            foreach (var f in files) AddLessonNode(root, f);
+            if (files.Count <= 30) _lessonTree.ExpandAll();   // 많지 않으면 펼쳐서 바로 보이게
+            if (_lessonTree.Nodes.Count > 0) _lessonTree.Nodes[0].EnsureVisible();
+            _lessonTree.EndUpdate();
         }
 
         private void AddLessonNode(string root, string file)
@@ -1212,8 +1333,7 @@ namespace SamDoguham
                 var folder = nodes[key] ?? nodes.Add(key, parts[i]);
                 nodes = folder.Nodes;
             }
-            string name = Path.GetFileNameWithoutExtension(parts[parts.Length - 1]);
-            nodes.Add(new TreeNode(name) { Tag = file, ToolTipText = file });
+            nodes.Add(new TreeNode(LessonFiles.Title(file)) { Tag = file, ToolTipText = file });
         }
 
         // ════════════════════════════════════════════════════════
@@ -1249,9 +1369,9 @@ namespace SamDoguham
                 restart = d.RestartWanted;
             }
             if (!restart) return;
-            if (_installing) { Note("도구를 내려받는 중이라 지금은 다시 켤 수 없어요.\n글꼴은 다음에 샘 도구함을 켤 때 바뀌어요."); return; }
+            if (_installing) { Note("도구를 내려받는 중이라 지금은 다시 켤 수 없어요.\n글꼴은 다음에 한결을 켤 때 바뀌어요."); return; }
             try { SelfUpdate.Restart(); }
-            catch (Exception) { Note("저절로 다시 켜지 못했어요. 샘 도구함을 껐다가 켜면 글꼴이 바뀌어요."); return; }
+            catch (Exception) { Note("저절로 다시 켜지 못했어요. 한결을 껐다가 켜면 글꼴이 바뀌어요."); return; }
             Close();
         }
 
@@ -1267,13 +1387,14 @@ namespace SamDoguham
                 "· 도구를 오른쪽 클릭하면 다른 탭으로 옮기거나 이름을 바꿀 수 있어요.\n" +
                 "· 탭을 오른쪽 클릭하면 탭 이름 바꾸기·순서·삭제, [+ 탭]으로 새 탭 만들기. (모두 내 컴퓨터에만 적용)\n" +
                 "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n" +
-                "· 샘 도구함 새 버전이 나오면 위쪽에 알림 줄이 떠요. [지금 업데이트]를 누르면 스스로 바꾸고 다시 켜져요.\n" +
+                "· 켜면 저절로 새 버전을 확인해요. 업데이트가 있으면 빨간 숫자가 뜨고, 마우스를 올리면 무엇인지 나와요. 누르면 업데이트할 수 있어요.\n" +
+                "· [설정]에서 윈도우를 켤 때 한결도 같이 켜지게 할 수 있어요.\n" +
                 "· [설정]에서 우리 학교·글꼴·아이콘을 고르고 AI API 키를 넣을 수 있어요. 키는 이 컴퓨터에만 암호화해서 저장돼요.\n\n" +
                 "■ '알 수 없는 게시자' 경고가 뜨면\n" +
                 "개인이 만든 무료 프로그램이라 윈도우가 처음 보는 프로그램으로 알려 주는 거예요.\n" +
                 "[추가 정보] → [실행]을 누르면 됩니다. 학교 PC에서 막히면 보안 설정을 바꾸지 말고 정보 담당 선생님께 문의해 주세요.\n\n" +
                 "■ 내 자료가 저장되는 곳\n" + Store.Root + "\n\n" +
-                "(샘 도구함 " + SelfUpdate.CurrentText + " · 글꼴: " + Theme.FontName + ")");
+                "(한결 " + SelfUpdate.CurrentText + " · 글꼴: " + Theme.FontName + ")");
         }
 
         internal static string Friendly(Exception ex, string fallback)

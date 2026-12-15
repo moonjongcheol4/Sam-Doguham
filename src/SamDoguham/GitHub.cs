@@ -26,12 +26,13 @@ namespace SamDoguham
 
         private static readonly HttpClient Http = MakeClient(TimeSpan.FromSeconds(15));
         private static readonly HttpClient Download = MakeClient(TimeSpan.FromMinutes(15));
+        private static readonly HttpClient Peek = MakeClient(TimeSpan.FromSeconds(15), follow: false);
 
-        private static HttpClient MakeClient(TimeSpan timeout)
+        private static HttpClient MakeClient(TimeSpan timeout, bool follow = true)
         {
             var http = new HttpClient(new HttpClientHandler
             {
-                AllowAutoRedirect = true,
+                AllowAutoRedirect = follow,
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
                 UseCookies = false
             }) { Timeout = timeout };
@@ -71,6 +72,25 @@ namespace SamDoguham
         }
 
         // ── 2) 최신 배포판 확인 ─────────────────────────────────
+
+        /// <summary>
+        /// 켤 때마다 하는 가벼운 확인. 최신 배포 페이지가 어느 버전으로 이어지는지만 보고, 아는 버전이면 거기서 끝낸다.
+        /// 자세한 확인(API)은 한 인터넷 주소에서 한 시간에 60번까지만 되는데, 학교는 여러 선생님이 주소 하나를 같이 쓰기 때문이다.
+        /// </summary>
+        public static async Task<PackageInfo> CheckLightAsync(ToolSpec t, PackageInfo known)
+        {
+            if (known != null)
+            {
+                using (var ask = new HttpRequestMessage(HttpMethod.Head, $"https://github.com/{Store.Owner}/{t.Repo}/releases/latest"))
+                using (var res = await Peek.SendAsync(ask))
+                {
+                    string to = res.Headers.Location?.ToString() ?? "";
+                    int i = to.LastIndexOf("/releases/tag/", StringComparison.OrdinalIgnoreCase);
+                    if (i >= 0 && Uri.UnescapeDataString(to.Substring(i + 14)) == known.Tag) return known;
+                }
+            }
+            return await CheckAsync(t);
+        }
 
         /// <summary>최신 배포판을 확인한다. 성공하면 PackageInfo, 실패하면 예외(이유 메시지).</summary>
         public static async Task<PackageInfo> CheckAsync(ToolSpec t)
