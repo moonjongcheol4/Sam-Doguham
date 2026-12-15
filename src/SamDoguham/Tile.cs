@@ -27,6 +27,10 @@ namespace SamDoguham
         public string DragKey { get; set; }
         public event EventHandler DragStart;
 
+        /// <summary>끌어 온 타일을 놓으면 들어갈 자리인지 (초록 바탕으로 보여 준다)</summary>
+        public bool DropHere { get => _dropHere; set { _dropHere = value; Invalidate(); } }
+        private bool _dropHere;
+
         private bool _hover;
         private bool _pressed, _dragged;
         private Point _down;
@@ -87,6 +91,16 @@ namespace SamDoguham
             if (e.KeyCode == Keys.Apps && Menu != null) Menu.Show(this, new Point(Width / 2, Height / 2));
         }
 
+        /// <summary>이름이 한 줄에 다 보이는 글자 크기 (긴 이름은 조금 작게, 9포인트까지)</summary>
+        private float FitName(Graphics g, float room)
+        {
+            float size = 12f;
+            for (; size > 9f; size -= 0.5f)
+                using (var f = Theme.Title(size))
+                    if (g.MeasureString(Title ?? "", f).Width <= room) break;
+            return size;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -97,10 +111,10 @@ namespace SamDoguham
             // 카드
             using (var path = Theme.Rounded(card, 14 * s))
             {
-                using (var fill = new SolidBrush(IsAddButton ? Theme.Back : Theme.Surface))
+                using (var fill = new SolidBrush(_dropHere ? Theme.AccentSoft : IsAddButton ? Theme.Back : Theme.Surface))
                     g.FillPath(fill, path);
-                Color edge = _hover || Focused ? Theme.Accent : (Highlight ? Theme.Notice : Theme.Border);
-                using (var pen = new Pen(edge, (_hover || Focused || Highlight ? 1.6f : 1f) * s))
+                Color edge = _hover || Focused || _dropHere ? Theme.Accent : (Highlight ? Theme.Notice : Theme.Border);
+                using (var pen = new Pen(edge, (_hover || Focused || Highlight || _dropHere ? 1.6f : 1f) * s))
                 {
                     if (IsAddButton) pen.DashStyle = DashStyle.Dash;
                     g.DrawPath(pen, path);
@@ -121,7 +135,7 @@ namespace SamDoguham
 
             // 이름
             var nameRect = new RectangleF(6 * s, 80 * s, Width - 12 * s, 26 * s);
-            Theme.DrawTitleText(g, Title, 12f, nameRect, Faded ? Theme.SubText : Theme.Text);
+            Theme.DrawTitleText(g, Title, FitName(g, nameRect.Width), nameRect, Faded ? Theme.SubText : Theme.Text);
 
             // 상태 한 줄 (업데이트 있음이면 색 띠)
             if (!string.IsNullOrEmpty(Status))

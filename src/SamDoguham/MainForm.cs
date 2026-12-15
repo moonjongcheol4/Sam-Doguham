@@ -507,7 +507,17 @@ namespace SamDoguham
             MakeDropTarget(tile, tabId);
         }
 
-        /// <summary>이 칸 위에 타일을 놓을 수 있게 한다. (타일 위에 놓으면 그 앞으로 들어감)</summary>
+        private Tile _dropTile;   // 지금 놓으면 들어갈 자리 (초록 테두리로 보여 준다)
+
+        private void ShowDropTile(Tile tile)
+        {
+            if (_dropTile == tile) return;
+            if (_dropTile != null && !_dropTile.IsDisposed) _dropTile.DropHere = false;
+            _dropTile = tile;
+            if (tile != null) tile.DropHere = true;
+        }
+
+        /// <summary>이 칸 위에 타일을 놓을 수 있게 한다. 타일 위에 놓으면 그 자리로, 틈에 놓으면 가장 가까운 타일 자리로 들어간다.</summary>
         private void MakeDropTarget(Control c, string tabId)
         {
             if (c.AllowDrop) return;
@@ -515,53 +525,91 @@ namespace SamDoguham
             c.DragOver += (s, e) =>
             {
                 string key = DragText(e);
-                e.Effect = key != null && (key.StartsWith("tool:") || key.StartsWith("sc:")) ? DragDropEffects.Move : DragDropEffects.None;
+                bool ok = key != null && (key.StartsWith("tool:") || key.StartsWith("sc:"));
+                e.Effect = ok ? DragDropEffects.Move : DragDropEffects.None;
+                var place = ok ? DropPlace(c, new Point(e.X, e.Y)) : null;
+                ShowDropTile(place != null && place.DragKey != key ? place : null);
             };
+            c.DragLeave += (s, e) => ShowDropTile(null);
             c.DragDrop += (s, e) =>
             {
                 string key = DragText(e);
+                string at = DropPlace(c, new Point(e.X, e.Y))?.DragKey;   // 놓은 자리의 타일 (없으면 맨 뒤)
+                ShowDropTile(null);
                 if (key == null) return;
-                string before = (c as Tile)?.DragKey;   // 놓은 자리의 타일 (없으면 맨 뒤)
-                BeginInvoke(new Action(() => DropItem(key, tabId, before)));
+                BeginInvoke(new Action(() => DropItem(key, tabId, at)));
             };
         }
+
+        /// <summary>놓은 곳에 해당하는 타일. 타일 뒤쪽 빈 곳이나 [추가하기] 위면 null(맨 뒤).</summary>
+        private static Tile DropPlace(Control c, Point screen)
+        {
+            if (c is Tile tile) return tile.DragKey == null ? null : tile;
+            var p = c.PointToClient(screen);
+            var tiles = c.Controls.OfType<Tile>().ToList();
+            // 같은 줄에서 가장 가까운 타일. 줄 사이 틈이면 위아래 중 가까운 줄로 본다.
+            var near = tiles.OrderBy(x => Gap(p.Y, x.Top, x.Bottom)).ThenBy(x => Gap(p.X, x.Left, x.Right)).FirstOrDefault();
+            if (near == null || near.DragKey == null) return null;
+            bool below = p.Y > tiles.Max(x => x.Bottom) + near.Margin.Vertical;
+            return below ? null : near;
+        }
+
+        private static int Gap(int v, int from, int to) => v < from ? from - v : v > to ? v - to : 0;
 
         private static string DragText(DragEventArgs e) =>
             e.Data != null && e.Data.GetDataPresent(DataFormats.Text) ? e.Data.GetData(DataFormats.Text) as string : null;
 
-        /// <summary>끌어 온 도구·바로가기를 tabId 탭의 before 타일 앞(없으면 맨 뒤)으로 옮긴다.</summary>
-        private void DropItem(string key, string tabId, string before)
+        /// <summary>
+        /// list에서 item을 빼서 target이 있던 자리에 넣는다.
+        /// 뒤로 옮길 때는 target 뒤, 앞으로 옮길 때는 target 앞이어야 놓은 자리에 그대로 들어간다.
+        /// </summary>
+        private static void MoveToPlace<T>(List<T> list, T item, T target, bool sameTab)
         {
-            if (key == before) return;
+            bool forward = sameTab && list.IndexOf(item) < list.IndexOf(target);
+            list.Remove(item);
+            list.Insert(list.IndexOf(target) + (forward ? 1 : 0), item);
+        }
+
+        /// <summary>끌어 온 도구·바로가기를 tabId 탭의 at 타일 자리(없으면 맨 뒤)로 옮긴다.</summary>
+        private void DropItem(string key, string tabId, string at)
+        {
+            if (key == at) return;
             if (key.StartsWith("tool:"))
             {
                 var tool = _catalog.Tools.FirstOrDefault(x => "tool:" + x.Id == key);
                 if (tool == null) return;
+                bool sameTab = TabOf(tool) == tabId;
                 if (tool.Tab == tabId) _settings.TabOf.Remove(tool.Id); else _settings.TabOf[tool.Id] = tabId;
 
-                var order = OrderedTools().Select(x => x.Id).ToList();
-                order.Remove(tool.Id);
-                int at = before != null && before.StartsWith("tool:") ? order.IndexOf(before.Substring(5)) : -1;
-                if (at < 0)
+                var order = OrderedTools();
+                var target = order.FirstOrDefault(x => "tool:" + x.Id == at);
+                if (target != null) MoveToPlace(order, tool, target, sameTab);
+                else
                 {
-                    // 그 탭 도구들의 맨 뒤
-                    int last = order.FindLastIndex(id => _catalog.Tools.Any(x => x.Id == id && TabOf(x) == tabId));
-                    at = last + 1;
+                    // 그 탭 도구들의 맨 뒤 (내 바로가기는 늘 도구 뒤에 있다)
+                    order.Remove(tool);
+                    order.Insert(order.FindLastIndex(x => TabOf(x) == tabId) + 1, tool);
                 }
-                order.Insert(at, tool.Id);
-                var known = new HashSet<string>(order);
-                _settings.Order = order.Concat(_settings.Order.Where(id => !known.Contains(id))).ToList();
+                var ids = order.Select(x => x.Id).ToList();
+                var known = new HashSet<string>(ids);
+                _settings.Order = ids.Concat(_settings.Order.Where(id => !known.Contains(id))).ToList();
             }
             else if (key.StartsWith("sc:") && int.TryParse(key.Substring(3), out int index) && index >= 0 && index < _settings.Shortcuts.Count)
             {
-                var sc = _settings.Shortcuts[index];
+                var list = _settings.Shortcuts;
+                var sc = list[index];
+                bool sameTab = TabOf(sc) == tabId;
                 Shortcut target = null;
-                if (before != null && before.StartsWith("sc:") && int.TryParse(before.Substring(3), out int ti) && ti >= 0 && ti < _settings.Shortcuts.Count)
-                    target = _settings.Shortcuts[ti];
+                if (at != null && at.StartsWith("sc:") && int.TryParse(at.Substring(3), out int ti) && ti >= 0 && ti < list.Count)
+                    target = list[ti];
+                else if (at != null)   // 공식 도구 위에 놓으면 바로가기 중 맨 앞
+                {
+                    target = list.FirstOrDefault(x => x != sc && TabOf(x) == tabId);
+                    sameTab = false;
+                }
                 sc.Tab = tabId;
-                _settings.Shortcuts.Remove(sc);
-                int at = target != null ? _settings.Shortcuts.IndexOf(target) : _settings.Shortcuts.Count;
-                _settings.Shortcuts.Insert(at, sc);
+                if (target != null) MoveToPlace(list, sc, target, sameTab);
+                else { list.Remove(sc); list.Add(sc); }
             }
             else return;
             SaveSettings();
@@ -601,8 +649,7 @@ namespace SamDoguham
                     {
                         var moving = _settings.Tabs.FirstOrDefault(x => "tab:" + x.Id == key);
                         if (moving == null || moving == tab) return;
-                        _settings.Tabs.Remove(moving);
-                        _settings.Tabs.Insert(_settings.Tabs.IndexOf(tab), moving);
+                        MoveToPlace(_settings.Tabs, moving, tab, sameTab: true);
                         SaveTabs();
                     }
                     else
