@@ -19,9 +19,8 @@
     <Description>선생님이 만든 도구를 한 화면에서 설치·업데이트·실행하는 프로그램</Description>
     <Company>moonjongcheol4</Company>
     <Copyright>MIT License</Copyright>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0.0</FileVersion>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <!-- 새 버전을 낼 때 이 숫자 하나만 올린다. GitHub 태그(v1.0.5)와 꼭 같게! -->
+    <Version>1.0.5</Version>
 
     <!-- 작은 exe 하나로 만들기 위한 설정 -->
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>

@@ -13,6 +13,7 @@ namespace SamDoguham
     /// <summary>
     /// 샘 도구함 메인 화면.
     ///  ┌ 머리줄: 제목 · [새로 확인] [목록 편집] [도움말]
+    ///  ├ 새 버전 알림 줄 (샘 도구함 새 버전이 있을 때만)
     ///  ├ 탭: 업무 도구 | 수업 도구 | 내 목록 | + 탭   (탭은 사용자가 이름·순서·추가·삭제 가능)
     ///  ├ 본문 (탭마다 다른 화면)
     ///  └ 상태 표시줄
@@ -32,6 +33,10 @@ namespace SamDoguham
         private readonly Label _lessonInfo = new Label();
         private readonly Label _status = new Label();
         private Button _refreshButton, _editButton;
+        private readonly Panel _updateBar = new Panel { Dock = DockStyle.Top, Visible = false };
+        private readonly Label _updateText = new Label();
+        private Button _updateButton;
+        private bool _updateLater;   // [나중에]를 눌렀으면 이번에는 다시 띄우지 않는다
         private readonly ToolTip _tips = new ToolTip();
 
         // ── 자료 ──
@@ -64,8 +69,10 @@ namespace SamDoguham
 
             Shown += async (s, e) =>
             {
+                _ = SelfUpdate.CleanUpAsync();
                 if (warning != null) Note(warning);
                 _ = ScanLessonsAsync();
+                ShowUpdateBar();
                 await RefreshAsync(force: false);
             };
             FormClosing += (s, e) =>
@@ -258,6 +265,7 @@ namespace SamDoguham
             Controls.Add(_status);
             Controls.Add(line);
             Controls.Add(_tabBar);
+            Controls.Add(BuildUpdateBar());
             Controls.Add(header);
         }
 
@@ -843,10 +851,11 @@ namespace SamDoguham
 
                 // 2) 최신 버전: 6시간 안에 확인했으면 저장된 결과를 쓴다 (GitHub 확인 한도 아끼기)
                 var apps = _catalog.Tools.Where(t => t.Kind == "app").ToList();
+                var checks = apps.Concat(new[] { SelfUpdate.Spec }).ToList(); // 샘 도구함 자신도 같이 확인
                 bool fresh = Store.IsFresh(_releases);
                 var toCheck = force || !fresh
-                    ? apps
-                    : apps.Where(t => !_releases.Packages.ContainsKey(t.Id) && !_releases.Errors.ContainsKey(t.Id)).ToList();
+                    ? checks
+                    : checks.Where(t => !_releases.Packages.ContainsKey(t.Id) && !_releases.Errors.ContainsKey(t.Id)).ToList();
 
                 if (toCheck.Count > 0)
                 {
@@ -870,14 +879,18 @@ namespace SamDoguham
                         }
                     }
                     // 한도에 걸린 결과는 오래 저장하지 않도록, 모두 실패했으면 확인 시각을 남기지 않는다
-                    if (next.Packages.Count > 0 || toCheck.Count < apps.Count) next.CheckedAt = DateTime.UtcNow.ToString("o");
+                    if (next.Packages.Count > 0 || toCheck.Count < checks.Count) next.CheckedAt = DateTime.UtcNow.ToString("o");
                     _releases = next;
                     try { Store.WriteJson(Store.ReleaseFile, _releases); } catch (Exception) { }
                 }
 
                 int updates = apps.Count(t => IsNewer(_releases.Packages.TryGetValue(t.Id, out var p) ? p : null, Store.GetInstalled(t)));
                 string summary = updates > 0 ? $"업데이트할 도구가 {updates}개 있어요." : "모든 도구가 최신 상태입니다.";
-                if (_releases.Errors.Count > 0) summary += $" (확인 안 된 도구 {_releases.Errors.Count}개 · 오른쪽 클릭으로 이유 보기)";
+                int failed = _releases.Errors.Keys.Count(id => id != SelfUpdate.Key);
+                if (failed > 0) summary += $" (확인 안 된 도구 {failed}개 · 오른쪽 클릭으로 이유 보기)";
+                if (force && _releases.Errors.ContainsKey(SelfUpdate.Key)) notes.Add("샘 도구함 새 버전은 확인하지 못했어요.");
+                if (force) _updateLater = false;
+                ShowUpdateBar();
                 _status.Text = string.Join("  ", new[] { summary }.Concat(notes));
             }
             finally
@@ -886,6 +899,73 @@ namespace SamDoguham
                 _refreshButton.Enabled = true;
                 RenderAll();
             }
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  샘 도구함 자기 업데이트
+        // ════════════════════════════════════════════════════════
+
+        private Panel BuildUpdateBar()
+        {
+            _updateBar.Height = Px(50);
+            _updateBar.BackColor = Theme.AccentSoft;
+            _updateBar.Padding = new Padding(Px(22), Px(6), Px(18), Px(6));
+
+            _updateText.Dock = DockStyle.Fill;
+            _updateText.TextAlign = ContentAlignment.MiddleLeft;
+            _updateText.AutoEllipsis = true;
+            _updateText.Font = Theme.Body(11);
+            _updateText.ForeColor = Theme.Text;
+
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
+            _updateButton = Theme.FlatButton("지금 업데이트", primary: true);
+            _updateButton.Click += async (s, e) => await UpdateSelfAsync();
+            var later = Theme.FlatButton("나중에");
+            later.Click += (s, e) => { _updateLater = true; ShowUpdateBar(); };
+            buttons.Controls.AddRange(new Control[] { _updateButton, later });
+
+            _updateBar.Controls.Add(_updateText);
+            _updateBar.Controls.Add(buttons);
+            return _updateBar;
+        }
+
+        /// <summary>새 버전이 있으면 알림 줄을 보여 주고, 없으면 숨긴다.</summary>
+        private void ShowUpdateBar()
+        {
+            _releases.Packages.TryGetValue(SelfUpdate.Key, out var pkg);
+            bool show = !_updateLater && SelfUpdate.IsNewer(pkg);
+            if (show) _updateText.Text = $"샘 도구함 새 버전이 나왔어요: {pkg.Tag} (지금 버전: v{SelfUpdate.CurrentText})";
+            _updateBar.Visible = show;
+        }
+
+        private async Task UpdateSelfAsync()
+        {
+            if (_busy) { Note("다른 작업이 끝난 뒤에 다시 눌러 주세요."); return; }
+            if (!_releases.Packages.TryGetValue(SelfUpdate.Key, out var pkg)) return;
+
+            _busy = _installing = true;
+            _refreshButton.Enabled = _updateButton.Enabled = false;
+            var progress = new Progress<int>(p => _status.Text = $"샘 도구함 새 버전 내려받는 중… {p}%");
+            string problem = null;
+            try
+            {
+                await SelfUpdate.ApplyAsync(pkg, progress);
+            }
+            catch (Exception ex)
+            {
+                problem = Friendly(ex, "업데이트하지 못했습니다.");
+            }
+            finally
+            {
+                _busy = _installing = false;
+                _refreshButton.Enabled = _updateButton.Enabled = true;
+            }
+
+            if (problem == null) { Close(); return; } // 새 샘 도구함이 이어서 켜진다
+
+            _status.Text = "샘 도구함 업데이트를 마치지 못했습니다.";
+            if (Dialogs.Ask(this, problem + "\n\n배포 페이지에서 직접 받을 수도 있어요.", "확인", "배포 페이지 열기") == 1)
+                OpenTarget(SelfUpdate.ReleasePage);
         }
 
         // ════════════════════════════════════════════════════════
@@ -1105,12 +1185,13 @@ namespace SamDoguham
                 "· [목록 편집]으로 안 쓰는 도구를 숨길 수 있어요.\n" +
                 "· 도구를 오른쪽 클릭하면 다른 탭으로 옮기거나 이름을 바꿀 수 있어요.\n" +
                 "· 탭을 오른쪽 클릭하면 탭 이름 바꾸기·순서·삭제, [+ 탭]으로 새 탭 만들기. (모두 내 컴퓨터에만 적용)\n" +
-                "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n\n" +
+                "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n" +
+                "· 샘 도구함 새 버전이 나오면 위쪽에 알림 줄이 떠요. [지금 업데이트]를 누르면 스스로 바꾸고 다시 켜져요.\n\n" +
                 "■ '알 수 없는 게시자' 경고가 뜨면\n" +
                 "개인이 만든 무료 프로그램이라 윈도우가 처음 보는 프로그램으로 알려 주는 거예요.\n" +
                 "[추가 정보] → [실행]을 누르면 됩니다. 학교 PC에서 막히면 보안 설정을 바꾸지 말고 정보 담당 선생님께 문의해 주세요.\n\n" +
                 "■ 내 자료가 저장되는 곳\n" + Store.Root + "\n\n" +
-                "(샘 도구함 1.0 · 글꼴: " + (Theme.JuaLoaded ? "주아체" : "기본 글꼴") + ")");
+                "(샘 도구함 " + SelfUpdate.CurrentText + " · 글꼴: " + (Theme.JuaLoaded ? "주아체" : "기본 글꼴") + ")");
         }
 
         private static string Friendly(Exception ex, string fallback)

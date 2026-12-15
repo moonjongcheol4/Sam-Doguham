@@ -188,7 +188,7 @@ namespace SamDoguham
             }
         }
 
-        private static async Task DownloadVerifiedAsync(PackageInfo p, string target, IProgress<int> progress)
+        internal static async Task DownloadVerifiedAsync(PackageInfo p, string target, IProgress<int> progress)
         {
             using (var res = await Download.GetAsync(p.Url, HttpCompletionOption.ResponseHeadersRead))
             {
