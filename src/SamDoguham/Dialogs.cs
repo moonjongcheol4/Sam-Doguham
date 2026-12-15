@@ -107,11 +107,32 @@ namespace SamDoguham
     /// <summary>오른쪽 클릭 메뉴를 샘 도구함 글꼴·색으로 그린다.</summary>
     public class ThemedMenuRenderer : ToolStripProfessionalRenderer
     {
+        public const int Left = 16, Right = 34;   // 글자 왼쪽·오른쪽 여백 (오른쪽은 ▶ 자리까지)
+
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             if (e.Item is ToolStripSeparator) return;
             var color = e.Item.Enabled ? Theme.Text : Theme.SubText;
-            Theme.DrawText(e.Graphics, e.Text, Theme.Current, e.TextFont.SizeInPoints, false, e.TextRectangle, color, StringAlignment.Near);
+            // e.TextRectangle은 내장 글꼴보다 낮아서 글자가 잘린다. 칸 전체를 쓰고 세로 가운데에 놓는다.
+            int left = e.ToolStrip.LogicalToDeviceUnits(Left);
+            var room = new RectangleF(left, 0, e.Item.Width - left, e.Item.Height);
+            Theme.DrawText(e.Graphics, e.Text, Theme.Current, e.TextFont.SizeInPoints, false, room, color, StringAlignment.Near);
+        }
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            int side = e.ToolStrip.LogicalToDeviceUnits(10);
+            using (var p = new Pen(Theme.Border))
+                e.Graphics.DrawLine(p, side, e.Item.Height / 2, e.Item.Width - side, e.Item.Height / 2);
+        }
+
+        /// <summary>하위 메뉴가 있다는 ▶ 표시</summary>
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+        {
+            float s = e.Item.Height / 32f, x = e.Item.Width - 18 * s, y = e.Item.Height / 2f;
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var p = new Pen(e.Item.Enabled ? Theme.SubText : Theme.Border, 1.6f * s))
+                e.Graphics.DrawLines(p, new[] { new PointF(x, y - 4 * s), new PointF(x + 4 * s, y), new PointF(x, y + 4 * s) });
         }
 
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)

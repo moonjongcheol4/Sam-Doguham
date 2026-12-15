@@ -19,6 +19,7 @@ namespace SamDoguham
     ///   Fonts\, Icons\        고른 글꼴 파일(AppFont.cs), 아이콘 파일(IconSet.cs)
     ///   catalog-cache.json   마지막으로 받은 도구 목록 (인터넷이 끊겨도 켜지게)
     ///   release-cache.json   최신 버전 확인 결과 (6시간 동안 다시 씀)
+    ///   Help\                 마지막으로 받은 사용법 (인터넷이 끊겨도 보이게, HelpDialog.cs)
     ///   Apps\도구id\          내려받은 도구들
     /// 런처 exe를 새 버전으로 바꿔도 이 폴더는 그대로 남는다.
     /// </summary>
@@ -26,6 +27,7 @@ namespace SamDoguham
     {
         public const string Owner = "moonjongcheol4";
         public const string CatalogUrl = "https://raw.githubusercontent.com/moonjongcheol4/Sam-Doguham/main/tools.json";
+        public const string HelpUrl = "https://raw.githubusercontent.com/moonjongcheol4/Sam-Doguham/main/help/";
         public static readonly TimeSpan ReleaseCacheLife = TimeSpan.FromHours(6);
 
         public static readonly string Root = Path.Combine(

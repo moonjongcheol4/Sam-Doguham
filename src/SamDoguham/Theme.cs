@@ -83,10 +83,39 @@ namespace SamDoguham
             new Font("맑은 고딕", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
 
         /// <summary>샘 도구함 모양의 오른쪽 클릭 메뉴</summary>
-        public static ContextMenuStrip NewMenu() => new ContextMenuStrip
+        public static ContextMenuStrip NewMenu()
         {
-            Font = Body(10.5f), Renderer = new ThemedMenuRenderer(), ShowImageMargin = false, Padding = new Padding(0, 4, 0, 4)
-        };
+            var m = new ContextMenuStrip();
+            StyleMenu(m);
+            return m;
+        }
+
+        /// <summary>
+        /// 메뉴를 샘 도구함 모양으로 바꾼다 (하위 메뉴에도 쓴다). 항목을 넣기 전에 부른다.
+        /// 윈도우는 내장 글꼴의 높이를 잘못 재서 글자 위쪽이 잘리므로, 칸 크기를 직접 정한다.
+        /// </summary>
+        public static void StyleMenu(ToolStripDropDownMenu m)
+        {
+            m.Font = Body(10.5f);
+            m.Renderer = new ThemedMenuRenderer();
+            m.ShowImageMargin = false;
+            m.ItemAdded += (s, e) => FitMenu(m);
+        }
+
+        private static void FitMenu(ToolStripDropDownMenu m)
+        {
+            float width = m.LogicalToDeviceUnits(150);
+            using (var g = Graphics.FromHwnd(IntPtr.Zero))   // 화면과 같은 배율로 글자 너비를 잰다
+                foreach (ToolStripItem item in m.Items)
+                    if (!(item is ToolStripSeparator))
+                        width = Math.Max(width, g.MeasureString(item.Text, m.Font).Width + m.LogicalToDeviceUnits(ThemedMenuRenderer.Left + ThemedMenuRenderer.Right));
+            int tall = Math.Max(m.LogicalToDeviceUnits(32), m.Font.Height + m.LogicalToDeviceUnits(10));
+            foreach (ToolStripItem item in m.Items)
+            {
+                item.AutoSize = false;
+                item.Size = new Size((int)Math.Ceiling(width), item is ToolStripSeparator ? m.LogicalToDeviceUnits(9) : tall);
+            }
+        }
 
         // ── 모양 ──────────────────────────────────────────────
 

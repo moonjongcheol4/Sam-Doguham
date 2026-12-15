@@ -41,9 +41,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- exe 안에 넣어 두는 파일: 고를 수 있는 글꼴(압축), 아이콘 세트, 처음 켤 때 쓰는 기본 도구 목록 -->
+    <!-- exe 안에 넣어 두는 파일: 고를 수 있는 글꼴(압축), 아이콘 세트, 사용법, 처음 켤 때 쓰는 기본 도구 목록 -->
     <EmbeddedResource Include="Assets\*.ttf.gz" LogicalName="SamDoguham.Fonts.%(Filename)" WithCulture="false" />
     <EmbeddedResource Include="Assets\icons.zip" LogicalName="SamDoguham.icons.zip" WithCulture="false" />
+    <EmbeddedResource Include="..\..\help\*.md" LogicalName="SamDoguham.Help.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="..\..\tools.json" LogicalName="SamDoguham.tools.json" Link="tools.json" />
   </ItemGroup>
 

@@ -652,6 +652,7 @@ namespace SamDoguham
         private ContextMenuStrip ToolMenu(ToolSpec t)
         {
             var m = Theme.NewMenu();
+            m.Items.Add("사용법", null, (s, e) => HelpDialog.ShowFor(this, t));
             if (t.Kind == "app")
             {
                 var installed = Store.GetInstalled(t);
@@ -698,6 +699,7 @@ namespace SamDoguham
         private ToolStripMenuItem MoveToTabMenu(string current, Action<string> move)
         {
             var sub = new ToolStripMenuItem("다른 탭으로 옮기기");
+            Theme.StyleMenu((ToolStripDropDownMenu)sub.DropDown);
             foreach (var def in _settings.Tabs.Where(x => x.Id != current))
             {
                 var target = def;
@@ -708,9 +710,6 @@ namespace SamDoguham
                 });
             }
             if (sub.DropDownItems.Count == 0) sub.Enabled = false;
-            sub.DropDown.Renderer = new ThemedMenuRenderer();
-            sub.DropDown.Font = Theme.Body(10.5f);
-            ((ToolStripDropDownMenu)sub.DropDown).ShowImageMargin = false;
             return sub;
         }
 
@@ -1212,7 +1211,7 @@ namespace SamDoguham
             Note(
                 "■ 사용법\n" +
                 "· 타일을 누르면 실행돼요. 처음이면 설치부터 해요.\n" +
-                "· 타일을 오른쪽 클릭하면 업데이트·숨기기 등 메뉴가 나와요.\n" +
+                "· 타일을 오른쪽 클릭하고 [사용법]을 누르면 그 도구의 설명서가 나와요. 업데이트·숨기기도 여기에 있어요.\n" +
                 "· 타일을 끌어서 순서를 바꾸거나, 탭 이름 위에 놓아서 다른 탭으로 옮길 수 있어요.\n" +
                 "· 탭 이름도 끌어서 순서를 바꿀 수 있어요.\n" +
                 "· [목록 편집]으로 안 쓰는 도구를 숨길 수 있어요.\n" +

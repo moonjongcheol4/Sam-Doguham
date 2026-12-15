@@ -57,6 +57,19 @@ namespace SamDoguham
             }
         }
 
+        /// <summary>도구 사용법(help\도구id.md)을 받는다. 아직 설명서가 없는 도구면 null.</summary>
+        public static async Task<string> FetchHelpAsync(string toolId)
+        {
+            using (var res = await Http.GetAsync(Store.HelpUrl + toolId + ".md?t=" + DateTime.UtcNow.Ticks))
+            {
+                if (res.StatusCode == HttpStatusCode.NotFound) return null;
+                Ensure(res, "설명서를 찾지 못했습니다.");
+                byte[] data = await res.Content.ReadAsByteArrayAsync();
+                if (data.Length == 0 || data.Length > 200 * 1024) return null;
+                return Encoding.UTF8.GetString(data).TrimStart('\uFEFF');
+            }
+        }
+
         // ── 2) 최신 배포판 확인 ─────────────────────────────────
 
         /// <summary>최신 배포판을 확인한다. 성공하면 PackageInfo, 실패하면 예외(이유 메시지).</summary>
