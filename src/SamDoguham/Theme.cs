@@ -82,6 +82,30 @@ namespace SamDoguham
         public static Font Plain(float size, bool bold = false) =>
             new Font("맑은 고딕", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
+
+        /// <summary>
+        /// 화면을 멈춰 두고 여러 칸을 바꾼 다음 한 번에 보여 준다 (하나씩 지워지고 나타나는 깜빡임을 없앤다).
+        /// 숨은 칸에 쓰면 윈도우가 그 칸을 보이게 바꿔 버리므로 보이는 칸에만 쓴다.
+        /// </summary>
+        public static void AtOnce(Control c, Action change)
+        {
+            const int SetRedraw = 0x000B;
+            if (!c.IsHandleCreated || !c.Visible || _frozen) { change(); return; }
+            _frozen = true;
+            SendMessage(c.Handle, SetRedraw, IntPtr.Zero, IntPtr.Zero);
+            try { change(); }
+            finally
+            {
+                _frozen = false;
+                SendMessage(c.Handle, SetRedraw, new IntPtr(1), IntPtr.Zero);
+                c.Invalidate(true);
+                c.Update();
+            }
+        }
+        private static bool _frozen;
+
         /// <summary>샘 도구함 모양의 오른쪽 클릭 메뉴</summary>
         public static ContextMenuStrip NewMenu()
         {

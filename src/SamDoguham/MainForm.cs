@@ -405,7 +405,7 @@ namespace SamDoguham
         private void SelectTab(string id)
         {
             _tab = id;
-            foreach (var p in _pages) p.Value.Visible = p.Key == id;
+            Theme.AtOnce(_body, () => { foreach (var p in _pages) p.Value.Visible = p.Key == id; });
             foreach (Control c in _tabBar.Controls)
             {
                 if (!(c.Tag is string tabId)) continue;
@@ -418,18 +418,20 @@ namespace SamDoguham
         //  타일 그리기
         // ════════════════════════════════════════════════════════
 
-        private void RenderAll()
+        private void RenderAll() => Theme.AtOnce(_body, () =>
         {
             foreach (var def in _settings.Tabs)
                 if (_areas.TryGetValue(def.Id, out var area)) RenderTab(area, def.Id);
-        }
+        });
 
         private static void Replace(FlowLayoutPanel area, IEnumerable<Control> items)
         {
+            var scrolled = area.AutoScrollPosition;   // 아래로 내려 둔 자리를 지킨다
             area.SuspendLayout();
             while (area.Controls.Count > 0) area.Controls[0].Dispose();
             foreach (var c in items) area.Controls.Add(c);
             area.ResumeLayout();
+            area.AutoScrollPosition = new Point(-scrolled.X, -scrolled.Y);
         }
 
         /// <summary>내 순서 설정을 반영한 공식 도구 목록</summary>
