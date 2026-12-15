@@ -9,7 +9,7 @@ using System.Windows.Forms;
 namespace SamDoguham
 {
     /// <summary>
-    /// 설정 창: 우리 학교 · 글꼴 · AI API 키 · 나이스 인증키
+    /// 설정 창: 우리 학교 · 글꼴 · 아이콘 · AI API 키 · 나이스 인증키
     /// 누르는 즉시 저장되므로 따로 [저장] 버튼이 없다. 학교는 settings.json, 키는 keys.json에 저장된다.
     /// </summary>
     public class SettingsDialog : Form
@@ -49,7 +49,7 @@ namespace SamDoguham
             BackColor = Theme.Back;
             // 작은 화면(노트북)에서도 [닫기]가 보이도록 화면 높이에 맞춘다
             int room = Screen.FromPoint(Cursor.Position).WorkingArea.Height - Px(60);
-            ClientSize = new Size(Px(640), Math.Min(Px(890), room));
+            ClientSize = new Size(Px(640), Math.Min(Px(1010), room));
 
             var bottom = new FlowLayoutPanel
             {
@@ -65,6 +65,7 @@ namespace SamDoguham
             // Dock=Top은 나중에 넣은 것이 위로 간다
             body.Controls.Add(BuildNeis());
             body.Controls.Add(BuildAi());
+            body.Controls.Add(BuildIcons());
             body.Controls.Add(BuildFont());
             body.Controls.Add(BuildSchool());
             Controls.Add(body);
@@ -152,7 +153,32 @@ namespace SamDoguham
         }
 
         // ════════════════════════════════════════════════════════
-        //  ③ AI API 키
+        //  ③ 아이콘
+        // ════════════════════════════════════════════════════════
+
+        private Control BuildIcons()
+        {
+            var card = Card("아이콘", "누르면 바로 바뀌어요. 바탕화면에 있는 파일의 아이콘은 그대로예요.", out var inside);
+            var tiles = IconSet.All.Select(x => (Control)new IconSetTile(x)).ToArray();
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                var set = IconSet.All[i];
+                tiles[i].Click += (s, e) =>
+                {
+                    if (set == IconSet.Current) return;
+                    try { set.Choose(); }
+                    catch (Exception) { Note("아이콘을 저장하지 못했어요. 저장 공간이나 폴더 권한을 확인해 주세요.\n\n" + Store.Root); }
+                    foreach (var t in tiles) t.Invalidate();
+                };
+            }
+            var row = Row(tiles);
+            row.Margin = new Padding(0);
+            inside.Controls.Add(row);
+            return card;
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  ④ AI API 키
         // ════════════════════════════════════════════════════════
 
         private Control BuildAi()
@@ -287,7 +313,7 @@ namespace SamDoguham
         };
 
         // ════════════════════════════════════════════════════════
-        //  ④ 나이스 인증키
+        //  ⑤ 나이스 인증키
         // ════════════════════════════════════════════════════════
 
         private Control BuildNeis()

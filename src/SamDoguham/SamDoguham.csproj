@@ -19,8 +19,8 @@
     <Description>선생님이 만든 도구를 한 화면에서 설치·업데이트·실행하는 프로그램</Description>
     <Company>moonjongcheol4</Company>
     <Copyright>MIT License</Copyright>
-    <!-- 새 버전을 낼 때 이 숫자 하나만 올린다. GitHub 태그(v1.0.6)와 꼭 같게! -->
-    <Version>1.0.6</Version>
+    <!-- 새 버전을 낼 때 이 숫자 하나만 올린다. GitHub 태그(v1.0.7)와 꼭 같게! -->
+    <Version>1.0.7</Version>
 
     <!-- 작은 exe 하나로 만들기 위한 설정 -->
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
@@ -41,8 +41,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- exe 안에 넣어 두는 파일: 고를 수 있는 글꼴(압축), 처음 켤 때 쓰는 기본 도구 목록 -->
+    <!-- exe 안에 넣어 두는 파일: 고를 수 있는 글꼴(압축), 아이콘 세트, 처음 켤 때 쓰는 기본 도구 목록 -->
     <EmbeddedResource Include="Assets\*.ttf.gz" LogicalName="SamDoguham.Fonts.%(Filename)" WithCulture="false" />
+    <EmbeddedResource Include="Assets\icons.zip" LogicalName="SamDoguham.icons.zip" WithCulture="false" />
     <EmbeddedResource Include="..\..\tools.json" LogicalName="SamDoguham.tools.json" Link="tools.json" />
   </ItemGroup>
 

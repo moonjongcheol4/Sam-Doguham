@@ -15,7 +15,8 @@ namespace SamDoguham
     /// 모든 개인 자료는 %LOCALAPPDATA%\SamDoguham 폴더에 저장된다.
     ///   settings.json        내 설정 (내 목록, 숨긴 도구, 순서, 수업 자료 폴더, 우리 학교)
     ///   keys.json            API 키 (암호화, KeyVault.cs)
-    ///   theme.json, Fonts\    고른 글꼴 (다른 도구도 읽음, AppFont.cs)
+    ///   theme.json            고른 글꼴·아이콘 (다른 도구도 읽음)
+    ///   Fonts\, Icons\        고른 글꼴 파일(AppFont.cs), 아이콘 파일(IconSet.cs)
     ///   catalog-cache.json   마지막으로 받은 도구 목록 (인터넷이 끊겨도 켜지게)
     ///   release-cache.json   최신 버전 확인 결과 (6시간 동안 다시 씀)
     ///   Apps\도구id\          내려받은 도구들

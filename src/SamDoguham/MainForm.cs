@@ -57,7 +57,9 @@ namespace SamDoguham
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(Px(940), Px(660));
             MinimumSize = new Size(Px(640), Px(480));
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            ShowWindowIcon();
+            IconSet.Changed += OnIconsChanged;
+            Disposed += (s, e) => IconSet.Changed -= OnIconsChanged;
 
             _settings = Store.LoadSettings(out string warning);
             _catalog = Store.InitialCatalog();
@@ -86,6 +88,20 @@ namespace SamDoguham
         }
 
         private int Px(int n) => LogicalToDeviceUnits(n);
+
+        /// <summary>창·작업 표시줄 아이콘을 고른 세트로 바꾼다.</summary>
+        private void ShowWindowIcon()
+        {
+            try { Icon = IconSet.Current.WindowIcon() ?? Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+            catch (Exception) { }
+        }
+
+        private void OnIconsChanged()
+        {
+            ShowWindowIcon();
+            foreach (var area in _areas.Values)
+                foreach (Control tile in area.Controls) tile.Invalidate();
+        }
 
         // ════════════════════════════════════════════════════════
         //  탭 목록 (이름·순서·추가·삭제를 사용자가 마음대로)
@@ -433,7 +449,7 @@ namespace SamDoguham
                 bool hidden = _settings.Hidden.Contains(t.Id);
                 if (hidden && !_editing) continue;
 
-                var tile = new Tile { Title = NameOf(t), ToolColor = t.Color, Icon = t.Icon };
+                var tile = new Tile { Title = NameOf(t), ToolColor = t.Color, Icon = t.Icon, ToolId = t.Id };
                 tile.FitSize();
                 DescribeTile(tile, t);
                 var tool = t;
@@ -1204,7 +1220,7 @@ namespace SamDoguham
                 "· 탭을 오른쪽 클릭하면 탭 이름 바꾸기·순서·삭제, [+ 탭]으로 새 탭 만들기. (모두 내 컴퓨터에만 적용)\n" +
                 "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n" +
                 "· 샘 도구함 새 버전이 나오면 위쪽에 알림 줄이 떠요. [지금 업데이트]를 누르면 스스로 바꾸고 다시 켜져요.\n" +
-                "· [설정]에서 우리 학교와 글꼴을 고르고 AI API 키를 넣을 수 있어요. 키는 이 컴퓨터에만 암호화해서 저장돼요.\n\n" +
+                "· [설정]에서 우리 학교·글꼴·아이콘을 고르고 AI API 키를 넣을 수 있어요. 키는 이 컴퓨터에만 암호화해서 저장돼요.\n\n" +
                 "■ '알 수 없는 게시자' 경고가 뜨면\n" +
                 "개인이 만든 무료 프로그램이라 윈도우가 처음 보는 프로그램으로 알려 주는 거예요.\n" +
                 "[추가 정보] → [실행]을 누르면 됩니다. 학교 PC에서 막히면 보안 설정을 바꾸지 말고 정보 담당 선생님께 문의해 주세요.\n\n" +

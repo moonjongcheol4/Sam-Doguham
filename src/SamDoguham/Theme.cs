@@ -35,10 +35,11 @@ namespace SamDoguham
         /// <summary>지금 쓰는 글꼴. 바꾸면 샘 도구함을 다시 켜서 적용한다.</summary>
         public static AppFont Current { get; private set; } = AppFont.Default;
 
-        /// <summary>프로그램 시작 때 한 번 부른다. 글꼴을 못 올리면 맑은 고딕으로 대신 쓴다.</summary>
+        /// <summary>프로그램 시작 때 한 번 부른다 (아이콘 세트도 여기서 정한다). 글꼴을 못 올리면 맑은 고딕으로 대신 쓴다.</summary>
         public static void LoadFonts()
         {
             Current = AppFont.Chosen();
+            IconSet.Load(AppFont.ReadTheme().icons);
             AppFont.EnsureShared(Current);
         }
 

@@ -7,7 +7,7 @@
 - 샘 도구함 자신도 새 버전이 나오면 알림 줄에서 **[지금 업데이트]** 한 번으로 바꾸고 다시 켜기
 - **내 목록**: 자주 쓰는 사이트·파일·폴더를 직접 추가 (내 컴퓨터에만 저장)
 - **내 수업 자료**: HTML 수업 자료 폴더를 연결하면 학년·단원 폴더별로 보여 주고 한 번 클릭으로 열기
-- **설정**: 우리 학교 고르기, 글꼴 고르기(4가지), AI API 키를 한곳에 저장
+- **설정**: 우리 학교 고르기, 글꼴 고르기(4가지), 아이콘 고르기(2가지), AI API 키를 한곳에 저장
 - 받은 파일은 GitHub에 올라간 파일과 똑같은지 확인값(SHA-256)으로 검사한 뒤 설치
 
 ## 다운로드
@@ -34,6 +34,8 @@
 | `url` | 웹 주소 (`web`일 때, https://로 시작) |
 | `icon` | `qr` `pdf` `chart` `check` `notebook` `flask` `folder` `web` `slides` 또는 `"T:글자"` |
 
+새 도구의 그림은 `icon`에 적은 글자·그림으로 먼저 나옵니다. 아이콘 세트에 그림까지 넣으려면 `tools/icons.py`에 그림을, `tools/make_ico.py`의 `ID`에 도구 id를 더하고 `python make_ico.py ../src/SamDoguham`을 돌린 뒤 샘 도구함 새 버전을 냅니다.
+
 **배포 규칙**
 - Releases 태그는 `v1.2.0`처럼 올려 주세요. (숫자로 버전을 비교합니다)
 - 배포 파일 이름은 **영어로**. GitHub가 한글 글자를 지워서 `default.exe`처럼 바뀝니다.
@@ -42,9 +44,9 @@
 
 ## 샘 도구함 새 버전 내기 (운영자용)
 
-1. `src/SamDoguham/SamDoguham.csproj`의 `<Version>` 숫자를 올립니다. (예: 1.0.6 → 1.0.7)
+1. `src/SamDoguham/SamDoguham.csproj`의 `<Version>` 숫자를 올립니다. (예: 1.0.7 → 1.0.8)
 2. `.\build.ps1`로 빌드합니다.
-3. Releases에 **같은 숫자의 태그**(`v1.0.7`)로 `dist\SamDoguham.exe`를 올립니다. 파일 이름은 꼭 `SamDoguham.exe`.
+3. Releases에 **같은 숫자의 태그**(`v1.0.8`)로 `dist\SamDoguham.exe`를 올립니다. 파일 이름은 꼭 `SamDoguham.exe`.
 
 숫자를 안 올린 exe를 배포하면, 받는 쪽 샘 도구함이 알아채고 업데이트를 멈춥니다.
 
@@ -71,17 +73,22 @@ API 키는 윈도우 암호화(DPAPI)로 잠가서 저장합니다. 이 컴퓨�
 
 우리 학교는 `settings.json`의 `School`에 있습니다. (`OfficeCode` 교육청 코드, `Code` 학교 코드, `Name` 이름)
 
-## 다른 프로그램이 글꼴 따라 하기 (개발용)
+## 다른 프로그램이 글꼴·아이콘 따라 하기 (개발용)
 
-고른 글꼴은 `%LOCALAPPDATA%\SamDoguham\theme.json`에 있습니다. 켤 때 한 번 읽어서 쓰고, 파일이 없으면(샘 도구함을 안 쓰는 사람) 원래 글꼴을 씁니다.
+고른 글꼴과 아이콘은 `%LOCALAPPDATA%\SamDoguham\theme.json`에 있습니다. 켤 때 한 번 읽어서 쓰고, 파일이 없으면(샘 도구함을 안 쓰는 사람) 원래 글꼴을 씁니다.
 
 ```json
-{ "schemaVersion": 1, "font": "pretendard", "fontFile": "…\\Fonts\\Pretendard-Regular.ttf", "fontFileBold": "…\\Fonts\\Pretendard-Bold.ttf" }
+{ "schemaVersion": 1, "font": "pretendard", "fontFile": "…\\Fonts\\Pretendard-Regular.ttf", "fontFileBold": "…\\Fonts\\Pretendard-Bold.ttf",
+  "icons": "object", "iconFolder": "…\\Icons\\object" }
 ```
 
 `font`는 `pretendard` `nanumgothic` `gowundodum` `jua` 중 하나, `fontFileBold`는 굵은 글꼴이 없으면 빈 글자입니다.
 - Python(PySide6): `QFontDatabase.addApplicationFont(fontFile)`
 - C#: `PrivateFontCollection.AddFontFile(fontFile)`
+
+`icons`는 `object`(실제 물건, 기본) 또는 `friend`(표정 있는 친구들)입니다. `iconFolder` 안의 `도구id.ico`(`qr` `pdf` `neis` `pumui` `hangul` `attendance` `odab` `science`)를 창 아이콘으로 씁니다. 1.0.6 이하가 만든 theme.json에는 두 칸이 없으니, 없으면 원래 아이콘을 씁니다.
+- Python(PySide6): `app.setWindowIcon(QIcon(iconFolder + "/pumui.ico"))`
+- C#: `form.Icon = new Icon(Path.Combine(iconFolder, "qr.ico"))`
 
 **나이스 인증키는 프로그램이나 저장소에 넣어 배포하지 않습니다.** 포털 이용약관상 남에게 주거나 같이 쓸 수 없어서, 쓰는 사람이 각자 받아 설정에 넣습니다.
 

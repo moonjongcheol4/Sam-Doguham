@@ -132,24 +132,30 @@ namespace SamDoguham
             public string font { get; set; }
             public string fontFile { get; set; }
             public string fontFileBold { get; set; }
+            public string icons { get; set; }        // 아이콘 세트 이름 (1.0.7부터)
+            public string iconFolder { get; set; }   // 그 세트의 ico 파일이 있는 폴더
         }
 
         public static readonly string ThemePath = Path.Combine(Store.Root, "theme.json");
         public static readonly string FontFolder = Path.Combine(Store.Root, "Fonts");
 
-        /// <summary>지난번에 고른 글꼴. 없거나 못 읽으면 기본 글꼴.</summary>
-        public static AppFont Chosen()
+        /// <summary>theme.json을 읽는다. 없거나 못 읽으면 빈 값.</summary>
+        public static ThemeFile ReadTheme()
         {
             try
             {
                 if (File.Exists(ThemePath))
-                {
-                    string id = Store.Parse<ThemeFile>(File.ReadAllText(ThemePath, Encoding.UTF8))?.font;
-                    return All.FirstOrDefault(x => x.Id == id) ?? Default;
-                }
+                    return Store.Parse<ThemeFile>(File.ReadAllText(ThemePath, Encoding.UTF8)) ?? new ThemeFile();
             }
             catch (Exception) { }
-            return Default;
+            return new ThemeFile();
+        }
+
+        /// <summary>지난번에 고른 글꼴. 없거나 못 읽으면 기본 글꼴.</summary>
+        public static AppFont Chosen()
+        {
+            string id = ReadTheme().font;
+            return All.FirstOrDefault(x => x.Id == id) ?? Default;
         }
 
         /// <summary>exe 안의 글꼴 파일을 Fonts 폴더에 꺼내고 그 위치를 돌려준다. 이미 있으면 그대로 둔다.</summary>
@@ -165,26 +171,31 @@ namespace SamDoguham
             return path;
         }
 
-        /// <summary>글꼴 파일을 꺼내 두고 theme.json에 적는다. 다른 도구는 다음에 켤 때 따라 바뀐다.</summary>
+        /// <summary>글꼴·아이콘 파일을 꺼내 두고 theme.json에 적는다. 다른 도구는 다음에 켤 때 따라 바뀐다.</summary>
         public void Choose()
         {
             foreach (string file in Files()) Extract(file);
+            var icons = IconSet.Current;
+            icons.Extract();
             Store.WriteJson(ThemePath, new ThemeFile
             {
                 font = Id,
                 fontFile = Path.Combine(FontFolder, Regular),
-                fontFileBold = Bold == null ? "" : Path.Combine(FontFolder, Bold)
+                fontFileBold = Bold == null ? "" : Path.Combine(FontFolder, Bold),
+                icons = icons.Id,
+                iconFolder = icons.Folder
             });
         }
 
-        /// <summary>처음 켰거나 글꼴 파일이 지워졌으면 다시 만들어 둔다.</summary>
+        /// <summary>처음 켰거나, 글꼴·아이콘 파일이 지워졌거나 바뀌었으면 다시 만들어 둔다.</summary>
         public static void EnsureShared(AppFont now)
         {
             try
             {
-                if (!File.Exists(ThemePath) || now.Files().Any(f => !File.Exists(Path.Combine(FontFolder, f)))) now.Choose();
+                IconSet.Current.Extract();   // 새 버전에서 그림이 바뀌었으면 여기서 새 그림으로 바뀐다
+                if (ReadTheme().iconFolder != IconSet.Current.Folder || now.Files().Any(f => !File.Exists(Path.Combine(FontFolder, f)))) now.Choose();
             }
-            catch (Exception) { /* 다른 도구가 글꼴을 못 따라올 뿐, 샘 도구함은 그대로 쓸 수 있다 */ }
+            catch (Exception) { /* 다른 도구가 글꼴·아이콘을 못 따라올 뿐, 샘 도구함은 그대로 쓸 수 있다 */ }
         }
     }
 }

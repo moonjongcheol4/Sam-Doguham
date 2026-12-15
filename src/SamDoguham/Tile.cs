@@ -15,6 +15,7 @@ namespace SamDoguham
         public string Status { get; set; } = "";
         public string ToolColor { get; set; } = "#5B6770";
         public string Icon { get; set; } = "";
+        public string ToolId { get; set; } = ""; // 공식 도구면 id (아이콘 세트에서 그림을 찾는다)
         public bool Highlight { get; set; }     // 업데이트 있음 등 눈에 띄게
         public bool Faded { get; set; }         // 숨긴 도구(편집 중), 준비 중
         public bool IsAddButton { get; set; }   // "+ 추가" 타일
@@ -114,7 +115,8 @@ namespace SamDoguham
             }
             else
             {
-                Theme.DrawIcon(g, iconBox, ToolColor, Icon, Faded);
+                if (!IconSet.Current.Draw(g, iconBox, ToolId, Faded))
+                    Theme.DrawIcon(g, iconBox, ToolColor, Icon, Faded);
             }
 
             // 이름
