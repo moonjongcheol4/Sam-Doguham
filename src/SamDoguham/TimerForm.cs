@@ -12,16 +12,19 @@ namespace SamDoguham
 {
     /// <summary>
     /// 수업 타이머. 누르면 떠서 시간을 재고, 다 되면 알려 준 다음 스스로 닫힌다.
-    /// 교실 뒤에서도 보이도록 숫자를 창 크기에 맞춰 크게 그리고, 남은 만큼 바탕색이 줄어든다.
+    /// 교실 뒤에서도 보이도록 숫자를 창 크기에 맞춰 크게 그리고, 바탕색이 왼쪽부터 사라진다.
+    /// 분이나 초를 눌러 고른 뒤 숫자를 바로 쳐서 시간을 정할 수 있다.
     /// </summary>
     public class TimerForm : Form
     {
         private enum Step { Ready, Running, Paused, Done }
 
-        private const int MaxMinutes = 99;
+        private const int Most = 99 * 60 + 59;
         private const double CloseAfter = 6;   // 다 된 뒤 창이 닫힐 때까지(초)
-        private static readonly int[] Quick = { 1, 3, 5, 10, 15, 20 };
-        private static int _minutes = 5;       // 지난번에 고른 시간 (한결을 끄기 전까지 기억)
+        private static readonly int[] Quick = { 30, 60, 180, 300, 600, 900, 1200 };
+        private static int _total = 300;       // 지난번에 고른 시간(초). 한결을 끄기 전까지 기억
+        private bool _onSeconds;               // 지금 고치는 쪽: 분이면 false, 초면 true
+        private int _typed;                    // 고른 뒤에 친 숫자 개수 (처음 치면 있던 숫자를 지운다)
 
         private static readonly Color Ink = Theme.Hex("#1A1B24"), Plain = Theme.Hex("#EEF0F6");
         private static readonly Color Calm = Theme.Hex("#8FCBFF"), Soon = Theme.Hex("#FFC400"), Last = Theme.Hex("#F0421F");
@@ -52,15 +55,32 @@ namespace SamDoguham
             _tick.Tick += (s, e) => OnTick();
         }
 
-        private double Total => _minutes * 60;
+        private double Total => _total;
         private double Remain => Math.Max(0, Total - _watch.Elapsed.TotalSeconds);
 
         // ── 움직임 ─────────────────────────────────────────────
 
-        private void SetMinutes(int m) { _minutes = Math.Max(1, Math.Min(MaxMinutes, m)); Invalidate(); }
+        private void SetTotal(int seconds) { _total = Math.Max(0, Math.Min(Most, seconds)); Invalidate(); }
+
+        private void Pick(bool seconds) { _onSeconds = seconds; _typed = 0; Invalidate(); }
+
+        /// <summary>고른 쪽(분·초)을 늘리거나 줄인다. 단추는 초를 10초씩, 화살표 키는 1초씩.</summary>
+        private void Nudge(int way, int step) { _typed = 0; SetTotal(_total + way * (_onSeconds ? step : 60)); }
+
+        /// <summary>숫자 키: 고른 쪽에 바로 쓴다. 분을 두 자리 다 쓰면 초로 넘어간다.</summary>
+        private void TypeDigit(int d)
+        {
+            int min = _total / 60, sec = _total % 60, now = _typed == 0 ? 0 : _onSeconds ? sec : min, v = now * 10 + d;
+            if (v > (_onSeconds ? 59 : 99)) v = d;
+            SetTotal(_onSeconds ? min * 60 + v : v * 60 + sec);
+            if (++_typed < 2) return;
+            if (_onSeconds) _typed = 0; else Pick(true);
+        }
 
         private void Go()
         {
+            if (_total == 0) { System.Media.SystemSounds.Beep.Play(); return; }
+            _typed = 0;
             _step = Step.Running;
             _watch.Start();
             _tick.Start();
@@ -113,8 +133,20 @@ namespace SamDoguham
                 case Keys.Enter:
                     if (_step == Step.Done) Close(); else if (_step == Step.Running) Pause(); else Go();
                     return true;
-                case Keys.Up: if (_step == Step.Ready) SetMinutes(_minutes + 1); return true;
-                case Keys.Down: if (_step == Step.Ready) SetMinutes(_minutes - 1); return true;
+            }
+            if (_step == Step.Ready)
+            {
+                if (key >= Keys.D0 && key <= Keys.D9) { TypeDigit(key - Keys.D0); return true; }
+                if (key >= Keys.NumPad0 && key <= Keys.NumPad9) { TypeDigit(key - Keys.NumPad0); return true; }
+                switch (key)
+                {
+                    case Keys.Up: Nudge(1, 1); return true;
+                    case Keys.Down: Nudge(-1, 1); return true;
+                    case Keys.Left: Pick(false); return true;
+                    case Keys.Right: Pick(true); return true;
+                    case Keys.Tab: case Keys.Tab | Keys.Shift: Pick(!_onSeconds); return true;
+                    case Keys.Back: case Keys.Delete: SetTotal(_onSeconds ? _total / 60 * 60 : _total % 60); _typed = 0; return true;
+                }
             }
             return base.ProcessCmdKey(ref msg, key);
         }
@@ -125,6 +157,12 @@ namespace SamDoguham
             var now = _spots.Find(x => x.Box.Contains(e.Location));
             Cursor = now == null ? Cursors.Default : Cursors.Hand;
             if (now?.Text != _hover?.Text) { _hover = now; Invalidate(); }
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if (_step == Step.Ready && e.Delta != 0) Nudge(Math.Sign(e.Delta), 1);
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -154,7 +192,9 @@ namespace SamDoguham
             {
                 bool flash = _done.ElapsedMilliseconds / 350 % 2 == 1 && _done.Elapsed.TotalSeconds < 3;
                 g.Clear(flash ? Color.White : Last);
-                Big(g, "끝!", new RectangleF(0, 0, w, h * .92f), flash ? Last : Color.White);
+                var all = new RectangleF(0, 0, w, h);
+                all.Inflate(-w * .12f, -h * .14f);
+                BigDigits.Draw(g, "끝!", all, flash ? Last : Color.White);
                 return;
             }
 
@@ -164,7 +204,7 @@ namespace SamDoguham
             Color fill = last ? Last : soon ? Soon : Calm;
             if (soon) g.Clear(last ? Theme.Hex("#FFB9A8") : Theme.Hex("#FFECA6"));   // 얼마 안 남으면 창 전체 색이 바뀐다
             if (!ready)
-                using (var b = new SolidBrush(fill)) g.FillRectangle(b, 0, 0, (float)(w * left / Total), h);   // 남은 만큼만 색칠
+                using (var b = new SolidBrush(fill)) g.FillRectangle(b, (float)(w * (1 - left / Total)), 0, w, h);   // 왼쪽부터 사라진다
 
             float row = Math.Max(LogicalToDeviceUnits(42), h * .13f), gap = row * .25f, edge = row * .5f, y = h - edge - row;
             if (ready)
@@ -172,19 +212,36 @@ namespace SamDoguham
                 float one = (w - edge * 2 - gap * (Quick.Length - 1)) / Quick.Length;
                 for (int i = 0; i < Quick.Length; i++)
                 {
-                    int m = Quick[i];
-                    Press(g, new RectangleF(edge + i * (one + gap), edge, one, row), m + "분", false, () => SetMinutes(m), m == _minutes);
+                    int q = Quick[i];
+                    Press(g, new RectangleF(edge + i * (one + gap), edge, one, row), q < 60 ? q + "초" : q / 60 + "분", false, () => { _typed = 0; SetTotal(q); }, q == _total);
                 }
                 float side = row * 1.25f, mid = edge + row + (y - edge - row) / 2;
-                Press(g, new RectangleF(edge, mid - side / 2, side, side), "−", false, () => SetMinutes(_minutes - 1));
-                Press(g, new RectangleF(w - edge - side, mid - side / 2, side, side), "+", false, () => SetMinutes(_minutes + 1));
-                Big(g, Clock(left), new RectangleF(edge + side + gap, edge + row, w - 2 * (edge + side + gap), y - edge - row), Ink);
+                Press(g, new RectangleF(edge, mid - side / 2, side, side), "−", false, () => Nudge(-1, 10));
+                Press(g, new RectangleF(w - edge - side, mid - side / 2, side, side), "+", false, () => Nudge(1, 10));
+                float note = row * .55f;
+                var room = new RectangleF(edge + side + gap, edge + row * 1.3f, w - 2 * (edge + side + gap), y - edge - row * 1.45f - note);
+                string clock = $"{_total / 60}:{_total % 60:00}";
+                var parts = BigDigits.Measure(clock, room, .16f);
+                RectangleF minutes = parts[0], seconds = RectangleF.Union(parts[parts.Length - 2], parts[parts.Length - 1]);
+                for (int i = 1; i < parts.Length - 3; i++) minutes = RectangleF.Union(minutes, parts[i]);
+                foreach (var (part, isSec) in new[] { (minutes, false), (seconds, true) })
+                {
+                    var area = part;
+                    area.Inflate(row * .12f, row * .16f);
+                    bool mine = isSec == _onSeconds, over = _hover?.Text == (isSec ? "초 고르기" : "분 고르기");
+                    if (mine || over)
+                        using (var path = Theme.Rounded(area, row * .25f))
+                        using (var b = new SolidBrush(mine ? Theme.Hex("#CFE7FF") : Plain)) g.FillPath(b, path);
+                    _spots.Add(new Spot { Box = area, Text = isSec ? "초 고르기" : "분 고르기", Click = () => Pick(isSec) });
+                }
+                BigDigits.Draw(g, clock, room, Ink, .16f);
+                Theme.DrawText(g, _onSeconds ? "초를 고르는 중 · 숫자를 바로 쳐도 돼요" : "분을 고르는 중 · 숫자를 바로 쳐도 돼요", Theme.Current, note * .62f * 72f / g.DpiY, false, new RectangleF(edge, y - note - gap * .4f, w - edge * 2, note), Theme.Hex("#5C6072"), StringAlignment.Center);
                 Press(g, new RectangleF(edge, y, w - edge * 2, row), "시작", true, Go);
                 return;
             }
 
             var digits = new RectangleF(edge, edge / 2, w - edge * 2, y - edge);
-            Big(g, Clock(left), digits, Ink);
+            BigDigits.Draw(g, Clock(left), digits, Ink);
             float half = Math.Min(row * 4, (w - edge * 2 - gap) / 2), x = w / 2 - half - gap / 2;
             bool on = _step == Step.Running;
             Press(g, new RectangleF(x, y, half, row), on ? "잠깐 멈춤" : "이어서", !on, on ? (Action)Pause : Go);
@@ -195,25 +252,6 @@ namespace SamDoguham
         {
             int s = (int)Math.Ceiling(seconds);
             return $"{s / 60}:{s % 60:00}";
-        }
-
-        /// <summary>칸에 꽉 차게 글자를 그린다</summary>
-        private static void Big(Graphics g, string text, RectangleF r, Color color)
-        {
-            using (var probe = Theme.Title(100))
-            using (var flat = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
-            {
-                // 숫자가 바뀔 때마다 크기가 흔들리지 않게 숫자는 모두 0으로 놓고 잰다
-                string model = System.Text.RegularExpressions.Regex.Replace(text, "[0-9]", "0");
-                var size = g.MeasureString(model, probe, PointF.Empty, flat);
-                float scale = Math.Min(r.Width * .94f / size.Width, r.Height / (size.Height * .82f));
-                using (var f = Theme.Title(Math.Max(8, 100 * scale)))
-                using (var b = new SolidBrush(color))
-                {
-                    g.TextRenderingHint = Theme.TextHint;
-                    g.DrawString(text, f, b, r, flat);
-                }
-            }
         }
 
         private void Press(Graphics g, RectangleF r, string text, bool main, Action click, bool on = false)

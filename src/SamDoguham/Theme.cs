@@ -56,6 +56,9 @@ namespace SamDoguham
         /// <summary>본문용</summary>
         public static Font Body(float size, bool bold = false) => Make(Current, size, bold);
 
+        /// <summary>글 적는 칸용: 되도록 고른 글꼴로, 안 되면 맑은 고딕</summary>
+        public static Font Typing(float size) => Current.MakeForTyping(size) ?? Plain(size);
+
         /// <summary>
         /// 글자 그리기. 내장 글꼴은 윈도우 기본 글자 그리기(GDI)로는 안 보일 때가 있어서
         /// 그림 그리기 방식(GDI+)으로 직접 그린다.
@@ -137,7 +140,7 @@ namespace SamDoguham
             foreach (ToolStripItem item in m.Items)
             {
                 item.AutoSize = false;
-                item.Size = new Size((int)Math.Ceiling(width), item is ToolStripSeparator ? m.LogicalToDeviceUnits(9) : tall);
+                item.Size = new Size((int)Math.Ceiling(width), item is ToolStripSeparator ? m.LogicalToDeviceUnits(9) : item is ToolStripControlHost ? m.LogicalToDeviceUnits(52) : tall);
             }
         }
 

@@ -55,6 +55,44 @@ namespace SamDoguham
             catch (ArgumentException) { return null; }
         }
 
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+        private static extern int AddFontResourceEx(string file, uint flags, IntPtr reserved);
+        [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
+        [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc, IntPtr thing);
+        [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
+        [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr thing);
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetTextFace(IntPtr dc, int count, StringBuilder name);
+        private bool? _typable;
+
+        /// <summary>
+        /// 글 적는 칸(TextBox)에 쓸 글꼴. 이 칸은 윈도우가 옛 방식(GDI)으로 그려서 글꼴을 한 번 더 올려야 한다.
+        /// 윈도우가 정말 이 글꼴을 집는지 물어보고, 아니면 null (부른 쪽에서 맑은 고딕을 쓴다).
+        /// </summary>
+        public Font MakeForTyping(float size)
+        {
+            var font = Make(size, false);
+            if (font == null) return null;
+            if (_typable == null)
+            {
+                _typable = false;
+                try
+                {
+                    AddFontResourceEx(Extract(Regular), 0x10, IntPtr.Zero);   // 0x10: 이 프로그램에서만 쓰기
+                    IntPtr dc = CreateCompatibleDC(IntPtr.Zero), h = font.ToHfont(), old = SelectObject(dc, h);
+                    var got = new StringBuilder(64);
+                    GetTextFace(dc, got.Capacity, got);
+                    SelectObject(dc, old); DeleteObject(h); DeleteDC(dc);
+                    _typable = new[] { 0, 1033, 1042 }.Select(x => font.FontFamily.GetName(x)).Append(font.FontFamily.Name)
+                        .Any(x => string.Equals(x, got.ToString(), StringComparison.OrdinalIgnoreCase));
+                }
+                catch (Exception) { }
+            }
+            if (_typable == true) return font;
+            font.Dispose();
+            return null;
+        }
+
         /// <summary>
         /// 글꼴 파일을 올린다 (한 번만). 보통·굵게를 한 묶음에 넣으면 윈도우가 하나만 알아보는 글꼴이 있어서
         /// (나눔고딕) 파일마다 따로 올린다. 메모리로 안 되면 파일로 꺼내서 한 번 더 해 본다.

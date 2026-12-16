@@ -9,7 +9,8 @@ namespace SamDoguham
 {
     /// <summary>
     /// 매일 떠 있는 메모 창. 위 칸에 적고 엔터만 치면 저장된다 (전화받으면서 급하게 적는 용도).
-    /// 다 한 일은 동그라미를 눌러 지운다. 크기·자리·진하기는 기억해 둔다.
+    /// 한글 서식처럼 제목 줄만 남기고 막대로 접을 수 있다. 막대를 누르면 펴지고, 끌면 움직인다.
+    /// 크기·자리·투명도·접힘은 기억해 둔다.
     /// </summary>
     public class MemoForm : Form
     {
@@ -17,10 +18,14 @@ namespace SamDoguham
         private readonly TextBox _input = new TextBox { Multiline = true, BorderStyle = BorderStyle.None, Dock = DockStyle.Fill, AcceptsReturn = true };
         private readonly SmoothLabel _hint = new SmoothLabel { Dock = DockStyle.Top };
         private readonly MemoList _list;
+        private readonly MemoTitle _title;
+        private readonly Panel _body = new Panel { Dock = DockStyle.Fill };
         private readonly Timer _later = new Timer { Interval = 700 };
         private bool _warned;
+        private int? _lifted;   // 화면 아래에서 펴느라 위로 올라간 만큼 (다시 접으면 제자리로)
 
         public const string Hint = "엔터: 저장   ·   Shift+엔터: 줄 바꿈";
+        private const int Edge = 5;   // 창 가장자리에서 크기를 바꾸는 두께
 
         public MemoForm(MemoBook book, Action showMain, Action showTimer, Action showPick)
         {
@@ -29,15 +34,17 @@ namespace SamDoguham
             Font = Theme.Body(10);
             BackColor = MemoList.Paper;
             ForeColor = MemoList.Ink;
-            MaximizeBox = false;
+            FormBorderStyle = FormBorderStyle.None;
+            Padding = new Padding(Px(Edge));
             StartPosition = FormStartPosition.Manual;
-            MinimumSize = new Size(Px(290), Px(300));
-            Bounds = Place(book, Screen.AllScreens.Select(s => s.WorkingArea).ToArray(), Screen.PrimaryScreen.WorkingArea, new Size(Px(360), Px(480)), MinimumSize);
+            SetStyle(ControlStyles.ResizeRedraw, true);
+            var full = Place(book, Areas(), Screen.PrimaryScreen.WorkingArea, new Size(Px(350), Px(460)), Least);
             TopMost = book.OnTop;
             Opacity = book.Clear / 100.0;
 
-            _input.Font = Theme.Plain(12);
+            _input.Font = Theme.Typing(12.5f);
             _input.ForeColor = MemoList.Ink;
+            _input.BackColor = MemoList.Field;
             _input.Text = book.Draft.Replace("\r", "").Replace("\n", "\r\n");
             _input.AccessibleName = "새 메모";
             _input.KeyDown += (s, e) =>
@@ -49,28 +56,28 @@ namespace SamDoguham
             _input.TextChanged += (s, e) => { _later.Stop(); _later.Start(); };
             _later.Tick += (s, e) => { _later.Stop(); Keep(); };
 
-            var paper = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(Px(10), Px(8), Px(6), Px(4)) };
+            var paper = new FieldPanel { Dock = DockStyle.Fill, Padding = new Padding(Px(12), Px(9), Px(8), Px(7)) };
             paper.Controls.Add(_input);
-            var top = new Panel { Dock = DockStyle.Top, Height = Px(72), Padding = new Padding(Px(12), Px(12), Px(12), 0) };
+            var top = new Panel { Dock = DockStyle.Top, Height = Px(74), Padding = new Padding(Px(8), Px(4), Px(8), 0) };
             top.Controls.Add(paper);
             _hint.Height = Px(24);
-            _hint.Padding = new Padding(Px(14), 0, 0, 0);
+            _hint.Padding = new Padding(Px(12), 0, 0, 0);
             _hint.TextAlign = ContentAlignment.MiddleLeft;
             _hint.Font = Theme.Body(9);
             _hint.ForeColor = MemoList.Pale;
             _hint.Text = Hint;
 
-            _list = new MemoList(book, () => Keep()) { Dock = DockStyle.Fill };
+            _list = new MemoList(book, Keep) { Dock = DockStyle.Fill };
 
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = Px(48), WrapContents = false, Padding = new Padding(Px(8), Px(8), 0, 0) };
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = Px(44), WrapContents = false, Padding = new Padding(Px(4), Px(8), 0, 0) };
             Button Key(string text, Action click)
             {
                 var b = Theme.FlatButton(text);
-                b.BackColor = Color.White;
+                b.BackColor = MemoList.Field;
                 b.ForeColor = MemoList.Ink;
                 b.Padding = new Padding(Px(4), Px(3), Px(4), Px(2));
                 b.FlatAppearance.BorderColor = MemoList.Line;
-                b.FlatAppearance.MouseOverBackColor = Theme.Hex("#FFE79A");
+                b.FlatAppearance.MouseOverBackColor = Theme.Hex("#FFE28A");
                 b.Click += (s, e) => click();
                 bar.Controls.Add(b);
                 return b;
@@ -81,18 +88,71 @@ namespace SamDoguham
             Button more = null;
             more = Key("더보기", () => MoreMenu().Show(more, new Point(0, 0), ToolStripDropDownDirection.AboveRight));
 
-            Controls.Add(_list);
-            Controls.Add(_hint);
-            Controls.Add(top);
-            Controls.Add(bar);
+            _title = new MemoTitle(this, () => Fold(!_book.Folded), Close) { Dock = DockStyle.Top, Height = Px(32) };
+            _body.Controls.Add(_list);
+            _body.Controls.Add(_hint);
+            _body.Controls.Add(top);
+            _body.Controls.Add(bar);
+            Controls.Add(_body);
+            Controls.Add(_title);
 
-            Shown += (s, e) => _input.Focus();
+            Bounds = full;
+            if (book.Folded) { book.Folded = false; Fold(true); } else MinimumSize = Least;
+            Count();
+
+            Shown += (s, e) => { if (!_book.Folded) _input.Focus(); };
             Activated += (s, e) => _list.Invalidate();   // 날이 바뀌면 "오늘"이 "어제"로
-            FormClosing += (s, e) => { _later.Stop(); Remember(); Keep(); };
-            ResizeEnd += (s, e) => { Remember(); Keep(); };
+            FormClosing += (s, e) => { _later.Stop(); _list.EndEdit(true); Remember(); Keep(); };
+            ResizeEnd += (s, e) => { _lifted = null; Remember(); Keep(); };
         }
 
         private int Px(int n) => LogicalToDeviceUnits(n);
+        private Size Least => new Size(Px(290), Px(290));
+        private static Rectangle[] Areas() => Screen.AllScreens.Select(s => s.WorkingArea).ToArray();
+        public bool Folded => _book.Folded;
+
+        // ── 접기·펴기 ──────────────────────────────────────────
+
+        public void Fold(bool fold)
+        {
+            if (fold == _book.Folded) return;
+            if (fold) { _list.EndEdit(true); Remember(); }
+            _book.Folded = fold;
+            _body.Visible = !fold;
+            if (fold)
+            {
+                MinimumSize = Size.Empty;
+                int bar = _title.Height + Padding.Vertical, w = Math.Min(Width, Px(220));
+                // 접어도 오른쪽 위 단추가 그 자리에 있게 오른쪽을 맞춘다
+                Bounds = new Rectangle(Right - w, Top + (_lifted ?? 0), w, bar);
+                _lifted = null;
+            }
+            else
+            {
+                int w = Math.Max(Least.Width, _book.W), h = Math.Max(Least.Height, _book.H);
+                var room = Screen.FromControl(this).WorkingArea;
+                int x = Math.Max(room.Left, Math.Min(Right - w, room.Right - w)), y = Math.Max(room.Top, Math.Min(Top, room.Bottom - h));
+                _lifted = y < Top ? Top - y : (int?)null;
+                Bounds = new Rectangle(x, y, w, h);
+                MinimumSize = Least;
+                Activate();
+                _input.Focus();   // 펴자마자 바로 적을 수 있게
+                _input.SelectionStart = _input.TextLength;
+            }
+            _title.Invalidate();
+            Keep();
+        }
+
+        /// <summary>끌어서 옮긴 뒤: 제목 줄이 화면 밖이면 안으로 데려온다.</summary>
+        public void Moved()
+        {
+            _lifted = null;
+            var room = Screen.FromControl(this).WorkingArea;
+            Location = new Point(Math.Max(room.Left - Width + Px(120), Math.Min(Left, room.Right - Px(120))), Math.Max(room.Top, Math.Min(Top, room.Bottom - _title.Height - Padding.Vertical)));
+            if (_book.Folded) Location = new Point(Math.Max(room.Left, Math.Min(Left, room.Right - Width)), Top);
+            Remember();
+            Keep();
+        }
 
         /// <summary>지난번 자리. 모니터를 뺐거나 해상도가 바뀌어 화면 밖이면 주 화면 오른쪽 위로 데려온다.</summary>
         internal static Rectangle Place(MemoBook b, Rectangle[] screens, Rectangle main, Size normal, Size min)
@@ -100,8 +160,9 @@ namespace SamDoguham
             if (b.W > 0)
             {
                 var r = new Rectangle(b.X, b.Y, Math.Max(min.Width, b.W), Math.Max(min.Height, b.H));
-                // 제목 줄을 잡아서 끌 수 있을 만큼은 보여야 한다
+                // 제목 줄을 잡아서 끌 수 있을 만큼은 보여야 한다 (접힌 막대는 오른쪽 끝에 있다)
                 var grip = new Rectangle(r.X + 20, r.Y, Math.Max(40, r.Width - 40), 24);
+                if (b.Folded) grip = new Rectangle(r.Right - 200, r.Y, 200, 24);
                 foreach (var s in screens)
                 {
                     var seen = Rectangle.Intersect(s, grip);
@@ -114,8 +175,37 @@ namespace SamDoguham
         private void Remember()
         {
             if (WindowState != FormWindowState.Normal) return;
-            _book.X = Left; _book.Y = Top; _book.W = Width; _book.H = Height;
+            if (_book.Folded) { _book.X = Right - _book.W; _book.Y = Top; return; }
+            _book.X = Left; _book.Y = Top + (_lifted ?? 0); _book.W = Width; _book.H = Height;
         }
+
+        // ── 테두리 없는 창의 크기 바꾸기 ───────────────────────
+
+        protected override CreateParams CreateParams
+        {
+            get { var p = base.CreateParams; p.ClassStyle |= 0x20000; return p; }   // 창 그림자
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg != 0x84 || _book == null || _book.Folded) return;   // WM_NCHITTEST
+            int at = unchecked((int)(long)m.LParam);
+            var p = PointToClient(new Point((short)(at & 0xFFFF), (short)(at >> 16)));
+            int e = Px(Edge), corner = Px(14);
+            bool l = p.X < e, r = p.X >= Width - e, t = p.Y < e, b = p.Y >= Height - e;
+            if (!(l || r || t || b)) return;
+            bool nl = p.X < corner, nr = p.X >= Width - corner, nt = p.Y < corner, nb = p.Y >= Height - corner;
+            m.Result = (IntPtr)(nt && nl ? 13 : nt && nr ? 14 : nb && nl ? 16 : nb && nr ? 17 : l ? 10 : r ? 11 : t ? 12 : 15);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using (var p = new Pen(Theme.Hex("#D9BC5A"))) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+        }
+
+        // ── 적기·저장 ──────────────────────────────────────────
 
         private void Add()
         {
@@ -136,19 +226,20 @@ namespace SamDoguham
             _hint.ForeColor = ok ? MemoList.Pale : UpdateBadge.Red;
             if (!ok && !_warned) { _warned = true; System.Media.SystemSounds.Exclamation.Play(); }
             if (ok) _warned = false;
+            Count();
         }
+
+        private void Count() => _title.Left_ = _book.Memos.Count(x => !x.Done);
 
         private ContextMenuStrip MoreMenu()
         {
             var m = Theme.NewMenu();
             m.Items.Add((_book.OnTop ? "✓ " : "") + "항상 맨 위에 두기", null, (s, e) => { _book.OnTop = TopMost = !_book.OnTop; Keep(); });
-            m.Items.Add(new ToolStripSeparator());
-            foreach (var (name, value) in new[] { ("진하게", 100), ("조금 투명하게", 85), ("많이 투명하게", 65) })
-                m.Items.Add((_book.Clear == value ? "✓ " : "") + name, null, (s, e) => { _book.Clear = value; Opacity = value / 100.0; Keep(); });
-            m.Items.Add(new ToolStripSeparator());
-            int done = _book.Memos.Count(x => x.Done);
-            m.Items.Add(done > 0 ? $"다 한 메모 {done}개 지우기" : "다 한 메모 지우기", null, (s, e) => _list.Remove(x => x.Done)).Enabled = done > 0;
             m.Items.Add("방금 지운 메모 되살리기", null, (s, e) => _list.Undo()).Enabled = _list.CanUndo;
+            m.Items.Add(new ToolStripSeparator());
+            var slide = new ClearBar(_book.Clear) { Size = new Size(Px(230), Px(52)) };
+            slide.Slid += v => { _book.Clear = v; Opacity = v / 100.0; _later.Stop(); _later.Start(); };
+            m.Items.Add(new ToolStripControlHost(slide) { AutoSize = false, Size = slide.Size, Margin = Padding.Empty, Padding = Padding.Empty });
             return m;
         }
 
@@ -157,12 +248,174 @@ namespace SamDoguham
             if (disposing) _later.Dispose();
             base.Dispose(disposing);
         }
+
+        /// <summary>글 적는 칸의 둥근 바탕</summary>
+        private class FieldPanel : Panel
+        {
+            public FieldPanel() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), LogicalToDeviceUnits(10)))
+                using (var b = new SolidBrush(MemoList.Field))
+                using (var p = new Pen(Theme.Hex("#E3B93C"), LogicalToDeviceUnits(2))) { e.Graphics.FillPath(b, path); e.Graphics.DrawPath(p, path); }
+            }
+        }
+    }
+
+    /// <summary>메모 창의 제목 줄. 접으면 이 줄만 남는다. 끌면 움직이고, 접힌 채로 누르거나 두 번 누르면 펴진다.</summary>
+    public class MemoTitle : Control
+    {
+        private readonly MemoForm _form;
+        private readonly Action _fold, _close;
+        private Point? _from;
+        private Point _start;
+        private bool _moved;
+        private int _hot, _left, _foldedAt;
+
+        public MemoTitle(MemoForm form, Action fold, Action close)
+        {
+            _form = form; _fold = fold; _close = close;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            BackColor = MemoList.Paper;
+        }
+
+        /// <summary>남은 할 일 수</summary>
+        public int Left_ { get => _left; set { if (_left == value) return; _left = value; Invalidate(); } }
+
+        private Rectangle CloseBox => new Rectangle(Width - Height, 0, Height, Height);
+        private Rectangle FoldBox => new Rectangle(Width - Height * 2, 0, Height, Height);
+        private int Over(Point p) => CloseBox.Contains(p) ? 2 : FoldBox.Contains(p) ? 1 : 0;
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left || Over(e.Location) > 0) return;
+            _from = MousePosition; _start = _form.Location; _moved = false;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int hot = Over(e.Location);
+            if (hot != _hot) { _hot = hot; Invalidate(); }
+            Cursor = hot > 0 || _form.Folded ? Cursors.Hand : Cursors.Default;
+            if (_from == null) return;
+            var now = MousePosition;
+            int dx = now.X - _from.Value.X, dy = now.Y - _from.Value.Y;
+            if (!_moved && Math.Abs(dx) < 5 && Math.Abs(dy) < 5) return;   // 손이 살짝 떨린 것은 누른 것으로 친다
+            _moved = true;
+            _form.Location = new Point(_start.X + dx, _start.Y + dy);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button != MouseButtons.Left) return;
+            bool held = _from != null;
+            _from = null;
+            if (held && _moved) { _form.Moved(); return; }
+            int over = Over(e.Location);
+            if (over == 2) _close();
+            else if (over == 1) { _foldedAt = Environment.TickCount; _fold(); }
+            else if (held && _form.Folded) { _foldedAt = Environment.TickCount; _fold(); }
+        }
+
+        protected override void OnMouseDoubleClick(MouseEventArgs e)
+        {
+            base.OnMouseDoubleClick(e);
+            // 접힌 막대를 두 번 누르면 첫 번째에 이미 펴졌으므로 바로 다시 접지 않는다
+            if (e.Button == MouseButtons.Left && Over(e.Location) == 0 && Environment.TickCount - _foldedAt > 700) { _from = null; _fold(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (_hot != 0) { _hot = 0; Invalidate(); } }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float h = Height, u = h / 32f;
+            Theme.DrawText(g, "메모", Theme.Current, 12, true, new RectangleF(8 * u, 0, 60 * u, h), MemoList.Ink, StringAlignment.Near);
+            if (_left > 0)
+            {
+                string n = $"할 일 {_left}";
+                using (var f = Theme.Body(9.5f, true))
+                {
+                    float w = g.MeasureString(n, f).Width + 12 * u, x = 54 * u;
+                    var chip = new RectangleF(x, 6 * u, w, h - 12 * u);
+                    using (var path = Theme.Rounded(chip, chip.Height / 2 - .5f))
+                    using (var b = new SolidBrush(MemoList.Check)) g.FillPath(b, path);
+                    Theme.DrawText(g, n, Theme.Current, 9.5f, true, chip, Color.White, StringAlignment.Center);
+                }
+            }
+            foreach (var (box, id) in new[] { (FoldBox, 1), (CloseBox, 2) })
+                if (_hot == id)
+                {
+                    var r = new RectangleF(box.X + 3 * u, 3 * u, h - 6 * u, h - 6 * u);
+                    using (var path = Theme.Rounded(r, 6 * u))
+                    using (var b = new SolidBrush(Theme.Hex("#FFDF80"))) g.FillPath(b, path);
+                }
+            using (var p = new Pen(MemoList.Ink, 2 * u) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                float cx = FoldBox.X + h / 2, cy = h / 2, d = _form.Folded ? 1 : -1;
+                g.DrawLines(p, new[] { new PointF(cx - 5 * u, cy - 2.5f * u * d), new PointF(cx, cy + 2.5f * u * d), new PointF(cx + 5 * u, cy - 2.5f * u * d) });
+                cx = CloseBox.X + h / 2;
+                g.DrawLine(p, cx - 4.5f * u, cy - 4.5f * u, cx + 4.5f * u, cy + 4.5f * u);
+                g.DrawLine(p, cx + 4.5f * u, cy - 4.5f * u, cx - 4.5f * u, cy + 4.5f * u);
+            }
+        }
+    }
+
+    /// <summary>끌어서 바꾸는 투명도 막대 (한글 서식과 같은 방식, 30~100%)</summary>
+    public class ClearBar : Control
+    {
+        private int _value;
+        public event Action<int> Slid;
+
+        public ClearBar(int value)
+        {
+            _value = value;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            BackColor = Theme.Surface;
+            Cursor = Cursors.Hand;
+            AccessibleName = "투명도";
+        }
+
+        private float X0 => LogicalToDeviceUnits(22);
+        private float X1 => Width - LogicalToDeviceUnits(22);
+
+        internal void Set(int x)
+        {
+            int v = (int)Math.Round(MemoBook.MinClear + (100 - MemoBook.MinClear) * Math.Max(0, Math.Min(1, (x - X0) / (X1 - X0))));
+            if (v == _value) return;
+            _value = v;
+            Invalidate();
+            Slid?.Invoke(v);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) Set(e.X); }
+        protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); if (e.Button == MouseButtons.Left) Set(e.X); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Theme.Surface);
+            float half = Height * .46f, y = Height * .70f, x = X0 + (X1 - X0) * (_value - MemoBook.MinClear) / (100f - MemoBook.MinClear), r = LogicalToDeviceUnits(8);
+            Theme.DrawText(g, "투명도", Theme.Current, 10.5f, false, new RectangleF(LogicalToDeviceUnits(16), 0, Width / 2, half), Theme.Text, StringAlignment.Near);
+            Theme.DrawText(g, _value + "%", Theme.Current, 10.5f, true, new RectangleF(Width / 2, 0, Width / 2 - LogicalToDeviceUnits(16), half), Theme.Text, StringAlignment.Far);
+            using (var p = new Pen(Theme.Border, LogicalToDeviceUnits(6)) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, X0, y, X1, y);
+            using (var p = new Pen(MemoList.Check, LogicalToDeviceUnits(6)) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, X0, y, x, y);
+            using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, x - r, y - r, r * 2, r * 2);
+            using (var p = new Pen(MemoList.Check, LogicalToDeviceUnits(2))) g.DrawEllipse(p, x - r, y - r, r * 2, r * 2);
+        }
     }
 
     /// <summary>메모 목록. 글 길이에 맞춰 줄을 나눠 직접 그린다.</summary>
     public class MemoList : ScrollableControl
     {
-        public static readonly Color Paper = Theme.Hex("#FFF3BF"), Ink = Theme.Hex("#33301F"), Pale = Theme.Hex("#7A6F45"), Line = Theme.Hex("#E6D28A"), Check = Theme.Hex("#D98E04");
+        public static readonly Color Paper = Theme.Hex("#FFF3BF"), Ink = Theme.Hex("#33301F"), Pale = Theme.Hex("#7A6F45"), Line = Theme.Hex("#E6D28A"), Check = Theme.Hex("#C77E00"), Field = Theme.Hex("#FFFAE4"), Card = Theme.Hex("#FFFDF6");
 
         private class Row { public Memo Memo; public Rectangle Box, Dot, Words, Cross; }
 
@@ -237,16 +490,21 @@ namespace SamDoguham
         private int Arrange()
         {
             _rows.Clear();
-            int y = Px(2), side = Px(12), w = Math.Max(Px(120), ClientSize.Width - side * 2), dot = Px(22);
+            int y = Px(2), side = Px(8), w = Math.Max(Px(120), ClientSize.Width - side * 2), dot = Px(22);
+            var now = DateTime.Now;
             using (var g = CreateGraphics())
             using (var f = Theme.Body(12))
+            using (var small = Theme.Body(9.5f))
             using (var sf = Wrap())
                 foreach (var m in _book.InOrder())
                 {
                     g.TextRenderingHint = Theme.TextHint;
                     int left = side + Px(10) + dot + Px(8), tw = side + w - Px(30) - left;
                     int th = (int)Math.Ceiling(g.MeasureString(m.Text, f, tw, sf).Height);
-                    var box = new Rectangle(side, y, w, th + Px(34));
+                    // 짧은 한 줄이면 적은 시각을 같은 줄 오른쪽에, 아니면 아랫줄에
+                    var one = g.MeasureString(m.Text, f);
+                    bool same = th < f.GetHeight(g) * 1.6f && one.Width + g.MeasureString(m.When(now), small).Width + Px(40) < tw + Px(24);
+                    var box = new Rectangle(side, y, w, Math.Max(th + Px(same ? 18 : 44), Px(40)));
                     _rows.Add(new Row
                     {
                         Memo = m, Box = box,
@@ -312,7 +570,7 @@ namespace SamDoguham
             _editing = r.Memo;
             _edit = new TextBox
             {
-                Multiline = true, Text = r.Memo.Text.Replace("\n", "\r\n"), Font = Theme.Plain(11.5f), ForeColor = Ink, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "메모 고치기",
+                Multiline = true, Text = r.Memo.Text.Replace("\n", "\r\n"), Font = Theme.Typing(12), ForeColor = Ink, BackColor = Field, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "메모 고치기",
                 Bounds = new Rectangle(r.Words.X - Px(3) + AutoScrollPosition.X, r.Words.Y - Px(4) + AutoScrollPosition.Y, r.Words.Width + Px(26), Math.Max(r.Box.Height - Px(8), Px(54)))
             };
             _edit.KeyDown += (s, e) =>
@@ -358,8 +616,7 @@ namespace SamDoguham
             g.TranslateTransform(AutoScrollPosition.X, AutoScrollPosition.Y);
             var now = DateTime.Now;
             using (var f = Theme.Body(12))
-            using (var gone = new Font(f, f.Style | FontStyle.Strikeout))
-            using (var small = Theme.Body(9))
+            using (var small = Theme.Body(9.5f))
             using (var ink = new SolidBrush(Ink))
             using (var pale = new SolidBrush(Pale))
             using (var sf = Wrap())
@@ -367,7 +624,7 @@ namespace SamDoguham
                 {
                     bool done = r.Memo.Done;
                     using (var path = Theme.Rounded(r.Box, Px(10)))
-                    using (var b = new SolidBrush(done ? Theme.Hex("#FBECAE") : Color.White)) g.FillPath(b, path);
+                    using (var b = new SolidBrush(done ? Theme.Hex("#FBEAA6") : Card)) g.FillPath(b, path);
                     if (done)
                     {
                         using (var b = new SolidBrush(Check)) g.FillEllipse(b, r.Dot);
@@ -375,14 +632,51 @@ namespace SamDoguham
                             g.DrawLines(p, new[] { P(r.Dot, .27f, .52f), P(r.Dot, .44f, .68f), P(r.Dot, .74f, .34f) });
                     }
                     else using (var p = new Pen(Check, Px(2))) g.DrawEllipse(p, r.Dot);
-                    g.DrawString(r.Memo.Text, done ? gone : f, done ? pale : ink, r.Words, sf);
-                    g.DrawString(r.Memo.When(now), small, pale, r.Words.X, r.Box.Bottom - Px(22));
+                    g.DrawString(r.Memo.Text, f, done ? pale : ink, r.Words, sf);
+                    if (done) Strike(g, r.Memo.Text, f, r.Words, sf);
+                    // 적은 시각: 작은 시계와 함께 오른쪽 아래에 이름표처럼
+                    string when = r.Memo.When(now);
+                    if (when.Length > 0)
+                    {
+                        float tw = g.MeasureString(when, small).Width, ch = Px(22), cw = tw + Px(26);
+                        var chip = new RectangleF(r.Box.Right - Px(8) - cw, r.Box.Bottom - ch - Px(7), cw, ch);
+                        using (var path = Theme.Rounded(chip, ch / 2 - .5f))
+                        using (var b = new SolidBrush(Theme.Hex(done ? "#F5DE8C" : "#FFEFB5"))) g.FillPath(b, path);
+                        var face = new RectangleF(chip.X + Px(7), chip.Y + (ch - Px(12)) / 2, Px(12), Px(12));
+                        using (var p = new Pen(Pale, Px(1) + .5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        {
+                            g.DrawEllipse(p, face);
+                            g.DrawLines(p, new[] { new PointF(face.X + face.Width / 2, face.Y + face.Height * .22f), new PointF(face.X + face.Width / 2, face.Y + face.Height / 2), new PointF(face.X + face.Width * .74f, face.Y + face.Height * .62f) });
+                        }
+                        Theme.DrawText(g, when, Theme.Current, 9.5f, false, new RectangleF(face.Right + Px(1), chip.Y, chip.Right - face.Right - Px(3), ch), Pale, StringAlignment.Center);
+                    }
+                    if (r == _hover && r.Box.Height < Px(54))   // 한 줄짜리는 X 자리와 시각이 겹쳐서 바탕을 깔아 준다
+                        using (var path = Theme.Rounded(new RectangleF(r.Cross.X - Px(1), r.Cross.Y, r.Cross.Width, r.Cross.Height), Px(6)))
+                        using (var b = new SolidBrush(Theme.Hex("#FFDF80"))) g.FillPath(b, path);
                     if (r == _hover)
                         using (var p = new Pen(Pale, Px(2)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                         {
                             g.DrawLine(p, P(r.Cross, .32f, .32f), P(r.Cross, .68f, .68f));
                             g.DrawLine(p, P(r.Cross, .68f, .32f), P(r.Cross, .32f, .68f));
                         }
+                }
+        }
+
+        /// <summary>다 한 메모에 줄 긋기. 글꼴이 정한 줄은 글꼴마다 높이가 달라서(주아체는 밑줄처럼 보임) 글자 한가운데에 직접 긋는다.</summary>
+        private void Strike(Graphics g, string text, Font f, Rectangle words, StringFormat sf)
+        {
+            float high = f.GetHeight(g), y = words.Y + high * .5f;
+            using (var p = new Pen(Pale, Px(1) + .6f))
+                for (int i = 0; i < text.Length && y < words.Bottom + high;)
+                {
+                    g.MeasureString(text.Substring(i), f, new SizeF(words.Width, high * 1.3f), sf, out int fits, out _);
+                    if (fits <= 0) break;
+                    string part = text.Substring(i, fits);
+                    int end = part.IndexOf('\n');
+                    if (end >= 0) { part = part.Substring(0, end); fits = end + 1; }
+                    if (part.Trim().Length > 0) g.DrawLine(p, words.X + Px(2), y, words.X + g.MeasureString(part.TrimEnd(), f).Width - Px(3), y);
+                    y += high;
+                    i += fits;
                 }
         }
 
