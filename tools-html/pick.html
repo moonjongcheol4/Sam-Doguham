@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>뽑기 · 한결</title>
+<style>
+@font-face{font-family:"Jua";src:url("@@JUA@@")}
+:root{--ink:#25264A;--text:#25264A;--sub:#62658A;--line:#DADDF0;--hot:#FF5A4E;--sun:#FFD23F}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#59BDF2;color:var(--text);font:18px/1.4 "Jua","맑은 고딕","Malgun Gothic",sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:4px solid #2F7BFF;outline-offset:2px}
+#setup{position:fixed;left:24px;top:50%;transform:translateY(-50%);width:410px;max-height:calc(100vh - 24px);overflow:auto;background:#fff;border-radius:26px;padding:20px 22px;transition:transform .35s cubic-bezier(.5,0,.8,.4)}
+body.play #setup,body.end #setup{transform:translate(calc(-100% - 60px),-50%);visibility:hidden;transition:transform .35s cubic-bezier(.5,0,.8,.4),visibility 0s .35s}
+.games{display:grid;gap:8px;margin-bottom:14px}
+.games button{display:flex;align-items:baseline;gap:10px;background:#fff;border:3px solid var(--line);border-radius:18px;padding:8px 14px;text-align:left;font-size:22px}
+.games small{font-size:15px;color:var(--sub)}
+.games [aria-pressed=true]{border-color:var(--hot);background:#FFF0EE}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:#ECEEFA;border-radius:16px;padding:5px;margin-bottom:13px}
+.seg.two{grid-template-columns:1fr 1fr}
+.seg button{border:0;background:none;border-radius:12px;padding:7px 2px;font-size:16px;color:var(--sub);word-break:keep-all}
+.seg [aria-pressed=true]{background:var(--ink);color:#fff}
+label{display:block;margin-bottom:11px}label>span,.cap{display:block;font-size:15.5px;color:var(--sub);margin-bottom:3px}
+input,textarea{width:100%;background:#fff;border:2px solid #B6BAD8;border-radius:14px;padding:6px 13px;font-size:20px}
+textarea{height:108px;resize:vertical}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chk{display:flex;gap:9px;align-items:center}.chk input{width:22px;height:22px;accent-color:var(--hot)}
+#go{width:100%;border:0;border-radius:20px;background:var(--hot);color:#fff;font-size:30px;padding:9px;text-shadow:0 2px 0 rgba(150,20,10,.35)}#go:hover{background:#E9463A}
+#msg{margin:7px 0 0;min-height:22px;font-size:15.5px;color:#B0300F}
+#bar{position:fixed;right:18px;top:16px;display:flex;gap:8px}
+#bar button{background:#fff;border:0;border-radius:14px;padding:6px 14px;font-size:17px}#bar button:hover{background:#E6E9FA}#bar [aria-pressed=true]{background:var(--ink);color:#fff}
+body:not(.play) #fast,body.end #bar{display:none}
+#side{position:fixed;right:18px;top:68px;width:236px;display:none;background:#fff;border-radius:24px;padding:14px 18px 16px}body.play #side{display:block}
+#side h2{font-size:24px;margin:0;font-weight:400;color:var(--sub)}#side strong{display:block;font-weight:400;font-size:92px;line-height:1.02}#side strong small{font-size:40px;margin-left:4px}#side strong:empty{display:none}
+#side ol{list-style:none;margin:6px 0 0;padding:0}
+#side li{display:flex;align-items:center;gap:10px;font-size:36px;line-height:1.32;white-space:nowrap;overflow:hidden}#side b{width:30px;font-weight:400;font-size:24px;color:var(--sub);text-align:right}#side i{width:26px;height:26px;border-radius:50%;border:3px solid var(--ink);flex:none}
+#end{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:20px;background:rgba(37,38,74,.9);color:#fff}body.end #end{display:grid}
+#end h2{margin:0;font-size:min(5vw,52px);font-weight:400}
+#win{font-size:min(27vw,48vh);line-height:1.05;color:var(--sun);margin:0 0 20px;word-break:keep-all;animation:pop .5s cubic-bezier(.2,1.8,.4,1)}
+#win.name{font-size:min(19vw,44vh)}#win.many{font-size:min(11vw,20vh);line-height:1.2}#win:empty{display:none}@keyframes pop{from{transform:scale(.2)}}
+#list{display:grid;gap:12px;margin:16px auto 22px;max-height:66vh;overflow:auto;text-align:left;width:95vw}#list:empty{display:none}
+#list.order{grid-template-columns:repeat(auto-fit,minmax(max(270px,19vw),1fr))}#list.order div{background:#fff;color:var(--text);border-radius:20px;padding:8px 20px;font-size:min(4vw,84px)}#list.order b{font-weight:400;color:var(--hot);margin-right:16px}
+#list.team{grid-template-columns:repeat(auto-fit,minmax(max(250px,18vw),1fr))}#list.team div{background:#fff;color:var(--text);border-radius:20px;padding:10px 18px;font-size:min(2.5vw,3.9vh);line-height:1.25;word-break:keep-all}#list.team b{display:block;font-weight:400;font-size:min(2.8vw,4.4vh);color:var(--hot)}
+.acts{display:flex;gap:12px;justify-content:center}.acts button{border:0;border-radius:18px;padding:10px 26px;font-size:24px;background:rgba(255,255,255,.2);color:#fff}.acts button:first-child{background:#fff;color:var(--text)}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<form id="setup">
+  <div class="games" id="game"><button type="button" data-v="floor">바닥이 무너진다<small>빨간 판에 있으면 탈락!</small></button><button type="button" data-v="chairs">의자 뺏기<small>못 앉으면 탈락!</small></button><button type="button" data-v="race">구슬 경주<small>누가 먼저 도착할까?</small></button></div>
+  <div class="seg" id="mode"><button type="button" data-v="num">번호</button><button type="button" data-v="name">이름</button><button type="button" data-v="order">모둠 순서</button><button type="button" data-v="team">모둠 나누기</button></div>
+  <div data-for="num team" class="pair"><label><span>우리 반 끝 번호</span><input id="last" type="number" min="2" max="60"></label><label><span>빠진 번호</span><input id="skip" placeholder="예: 7, 15"></label></div>
+  <label data-for="name"><span>이름 (한 줄에 한 명)</span><textarea id="names" placeholder="김하늘&#10;이바다&#10;박가람"></textarea></label>
+  <label data-for="order"><span>모둠 수</span><input id="groups" type="number" min="2" max="20"></label>
+  <label data-for="team"><span>몇 모둠으로 나눌까요?</span><input id="teams" type="number" min="2" max="15"></label>
+  <div data-for="num name"><div class="cap">누가 뽑히나요?</div><div class="seg two" id="rule"><button type="button" data-v="first"></button><button type="button" data-v="last"></button></div>
+    <label><span>몇 명 뽑을까요?</span><input id="count" type="number" min="1" max="30"></label>
+    <label class="chk"><input id="once" type="checkbox">뽑힌 사람은 다음에 빼기</label></div>
+  <button id="go">시작!</button><p id="msg" role="status"></p>
+</form>
+<div id="bar"><button type="button" id="fast">2배 빠르게</button><button type="button" id="mute">소리 끄기</button><button type="button" id="full">전체 화면</button></div>
+<div id="side"><h2></h2><strong></strong><ol></ol></div>
+<section id="end" aria-live="polite"><div><h2 id="title"></h2><div id="win"></div><div id="list"></div><div class="acts"><button type="button" id="again">한 번 더</button><button type="button" id="back">설정 바꾸기</button><button type="button" id="close">닫기</button></div></div></section>
+<script id="sim">/* 경주 계산. 화면과 떨어져 있어서 따로 시험할 수 있다.
+   공정함: 구슬은 크기와 성질이 모두 같고, 출발 자리를 매번 무작위로 섞는다. */
+const W = 800;
+function makeRandom(seed) {
+  let a = seed >>> 0;
+  return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function shuffle(list, rnd) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const SECTIONS = {
+  "가속 구간": (o, y, rnd) => {
+    for (const [x, d, vx] of [[130, 90, 260], [670, 90, -260], [400, 220, 0], [210, 360, 200], [590, 360, -200], [400, 500, 0]]) o.boost.push({ x, y: y + d, w: 78, h: 34, vx });
+    for (const [x, d] of [[400, 60], [265, 200], [535, 200], [90, 260], [710, 260], [400, 360], [265, 480], [535, 480]]) o.pegs.push({ x, y: y + d, r: 13, e: .7 });
+    return 580;
+  },
+  "폭발 주의": (o, y, rnd) => {
+    for (const [x, d, r] of [[230, 120, 30], [570, 120, 30], [400, 300, 40], [170, 420, 30], [630, 420, 30]]) o.pegs.push({ x, y: y + d, r, e: 1.1, bump: true, bomb: 1.6 + rnd() * 2.2 });
+    for (let x = 80; x < W; x += 128) o.pegs.push({ x, y: y + 540, r: 9, e: .7 });
+    return 600;
+  },
+  "못 숲": (o, y, rnd) => {
+    for (let r = 0; r < 8; r++) for (let x = r % 2 ? 40 : 85; x < W; x += 90) o.pegs.push({ x, y: y + 50 + r * 78, r: 9, e: .62 });
+    return 680;
+  },
+  "회전문": (o, y, rnd) => {
+    const s = rnd() < .5 ? 1 : -1;
+    o.spin.push({ x: 205, y: y + 190, len: 125, arms: 2, w: 2.3 * s }, { x: 595, y: y + 190, len: 125, arms: 2, w: -2.3 * s }, { x: 400, y: y + 430, len: 150, arms: 3, w: 1.9 * s });
+    o.segs.push([0, y + 330, 120, y + 390], [W, y + 330, W - 120, y + 390]);
+    for (const x of [70, 730]) o.pegs.push({ x, y: y + 560, r: 16, e: .9 });
+    return 680;
+  },
+  "미끄럼틀": (o, y, rnd) => {
+    const f = rnd() < .5 ? x => x : x => W - x;
+    for (let i = 0; i < 4; i++) { const g = i % 2 ? x => f(W - x) : f; o.segs.push([g(0), y + 40 + i * 165, g(640), y + 180 + i * 165]); }
+    return 800;
+  },
+  "통통 튕김": (o, y, rnd) => {
+    for (const [x, d, r] of [[150, 90, 34], [400, 60, 40], [650, 90, 34], [275, 230, 30], [525, 230, 30], [120, 370, 36], [400, 370, 44], [680, 370, 36], [265, 520, 28], [535, 520, 28]]) o.pegs.push({ x, y: y + d, r, e: 1.25, bump: true });
+    return 640;
+  },
+  "움직이는 다리": (o, y, rnd) => {
+    for (let i = 0; i < 4; i++) o.slide.push({ cx: 400, amp: 215, half: 120, y: y + 80 + i * 145, sp: 1.15 + i * .17, ph: rnd() * 6.28 });
+    for (let i = 0; i < 3; i++) for (const x of [90 + i * 60, W - 90 - i * 60]) o.pegs.push({ x, y: y + 150 + i * 145, r: 9, e: .7 });
+    return 660;
+  },
+  "좁은 길": (o, y, rnd) => {
+    const c = 300 + rnd() * 200;
+    o.segs.push([0, y + 40, c - 75, y + 300], [W, y + 40, c + 75, y + 300], [c - 75, y + 300, c - 75, y + 380], [c + 75, y + 300, c + 75, y + 380]);
+    o.spin.push({ x: c, y: y + 520, len: 100, arms: 2, w: rnd() < .5 ? 3.2 : -3.2 });
+    for (const x of [c - 190, c + 190]) o.pegs.push({ x, y: y + 560, r: 18, e: 1 });
+    return 660;
+  }
+};
+function createRace(n, seed) {
+  const rnd = makeRandom(seed), R = n > 36 ? 13 : n > 16 ? 17 : 21;   // 뒷자리에서도 보이게 되도록 크게
+  const o = { segs: [], pegs: [], spin: [], slide: [], marks: [], boost: [] };
+  let y = 330;
+  for (const name of shuffle(Object.keys(SECTIONS), rnd).slice(0, 4)) { o.marks.push({ name, y }); y += SECTIONS[name](o, y, rnd) + 70; }
+  o.segs.push([0, y, 290, y + 170], [W, y, 510, y + 170]);
+  const finish = y + 300, buckets = [];
+  o.segs = o.segs.map(([x1, y1, x2, y2]) => ({ x1, y1, x2, y2 }));
+  const put = (it, a, b) => { for (let i = Math.max(0, Math.floor((a - 40) / 100)); i <= (b + 40) / 100; i++) (buckets[i] ||= []).push(it); };
+  o.segs.forEach(s => put({ k: 0, s }, Math.min(s.y1, s.y2), Math.max(s.y1, s.y2)));
+  o.pegs.forEach(s => { s.hit = 0; put({ k: 1, s }, s.y - s.r, s.y + s.r); });
+  o.spin.forEach(s => { s.a = rnd() * 6.28; put({ k: 2, s }, s.y - s.len, s.y + s.len); });
+  o.slide.forEach(s => { s.x = s.cx; s.vx = 0; put({ k: 3, s }, s.y, s.y); });
+  const per = Math.floor((W - 120) / (R * 2.5)), slots = shuffle([...Array(n).keys()], rnd);
+  const m = slots.map((slot, id) => {
+    const row = Math.floor(slot / per), inRow = Math.min(per, n - row * per), gap = (W - 120) / inRow;
+    return { id, x: 60 + gap * (slot % per + .5) + (rnd() - .5) * 4, y: 200 - row * R * 2.6, vx: (rnd() - .5) * 60, vy: 0, done: 0, mark: 0, markT: 0, ghost: 0, stuck: 0 };
+  });
+  const race = { m, o, R, finish, t: 0, order: [], fx: [], kind: "race", best: () => race.standing() };
+  function bounce(b, nx, ny, depth, e, wx, wy) {
+    b.x += nx * depth; b.y += ny * depth;
+    const rx = b.vx - wx, ry = b.vy - wy, vn = rx * nx + ry * ny;
+    if (vn < 0) { b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny; if (vn < -190) race.fx.push({ k: "hit", x: b.x - nx * R, y: b.y - ny * R, v: -vn, id: b.id }); return true; }
+  }
+  function seg(b, x1, y1, x2, y2, e, wall) {
+    const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((b.x - x1) * dx + (b.y - y1) * dy) / (dx * dx + dy * dy)));
+    const px = x1 + dx * t, py = y1 + dy * t, ex = b.x - px, ey = b.y - py, d = Math.hypot(ex, ey), need = R + 4;
+    if (d < need && d > 1e-6) { const [wx, wy] = wall ? wall(px, py) : [0, 0]; bounce(b, ex / d, ey / d, need - d, e, wx, wy); }
+  }
+  race.step = dt => {
+    race.t += dt;
+    for (const s of o.spin) s.a += s.w * dt;
+    for (const s of o.slide) { s.x = s.cx + Math.sin(race.t * s.sp + s.ph) * s.amp; s.vx = Math.cos(race.t * s.sp + s.ph) * s.amp * s.sp; }
+    for (const s of o.pegs) if (s.bomb && race.t > s.bomb) {   // 주기적으로 터지며 둘레의 구슬을 날린다
+      s.bomb = race.t + 2.4 + rnd() * 1.6; s.hit = race.t;
+      if (m.some(b => !b.done && Math.abs(b.y - s.y) < 420)) race.fx.push({ k: "blast", x: s.x, y: s.y, v: 170 });
+      for (const b of m) { const dx = b.x - s.x, dy = b.y - s.y, d = Math.hypot(dx, dy); if (!b.done && d < 170 && d > 1) { const p = 520 * (1 - d / 220); b.vx += dx / d * p; b.vy += dy / d * p; } }
+    }
+    for (const b of m) {
+      if (b.done) continue;
+      for (const s of o.boost) if (Math.abs(b.x - s.x) < s.w && Math.abs(b.y - s.y) < s.h && !(b.boost > race.t)) { b.boost = race.t + .6; b.vy = 820; b.vx = b.vx * .3 + s.vx; race.fx.push({ k: "boost", x: b.x, y: b.y, v: 400, id: b.id }); }
+      b.vy += 700 * dt;
+      const v = Math.hypot(b.vx, b.vy); if (v > 900) { b.vx *= 900 / v; b.vy *= 900 / v; }
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.x < R) { b.x = R; if (b.vx < 0) b.vx *= -.6; } else if (b.x > W - R) { b.x = W - R; if (b.vx > 0) b.vx *= -.6; }
+      b.ghost -= dt;
+      const cell = b.y > 0 && buckets[Math.floor(b.y / 100)];
+      if (cell && b.ghost <= 0) for (const { k, s } of cell) {
+        if (k === 0) seg(b, s.x1, s.y1, s.x2, s.y2, .3);
+        else if (k === 1) { const ex = b.x - s.x, ey = b.y - s.y, d = Math.hypot(ex, ey) || 1e-6, need = R + s.r; if (d < need && bounce(b, ex / d, ey / d, need - d, s.e, 0, 0)) s.hit = race.t; }
+        else if (k === 2) for (let i = 0; i < s.arms; i++) { const a = s.a + i * Math.PI / s.arms, c = Math.cos(a) * s.len, z = Math.sin(a) * s.len; seg(b, s.x - c, s.y - z, s.x + c, s.y + z, .45, (px, py) => [-(py - s.y) * s.w, (px - s.x) * s.w]); }
+        else seg(b, s.x - s.half, s.y, s.x + s.half, s.y, .35, () => [s.vx, 0]);
+      }
+      // 멈춰 있으면 살짝 튕겨 주고, 그래도 안 되면 장애물을 잠깐 통과시킨다
+      if (b.y > b.mark + 14) { b.mark = b.y; b.markT = race.t; b.stuck = 0; }
+      else if (race.t - b.markT > .9) { b.markT = race.t; b.stuck++; b.vx += (rnd() - .5) * 560; b.vy -= 170 * rnd(); if (b.stuck > 2) { b.ghost = .35; b.stuck = 0; } }
+      if (b.y > finish) { b.done = race.t; race.order.push(b.id); race.fx.push({ k: "goal", x: b.x, y: finish, v: 500, id: b.id }); }
+    }
+    const live = m.filter(b => !b.done).sort((a, b) => a.y - b.y);
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length && live[j].y - live[i].y < 2 * R; j++) {
+      const a = live[i], b = live[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d >= 2 * R || d < 1e-6) continue;
+      const nx = dx / d, ny = dy / d, p = (2 * R - d) / 2; a.x -= nx * p; a.y -= ny * p; b.x += nx * p; b.y += ny * p;
+      const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (vn < 0) { const j2 = -(1.75) * vn / 2; if (vn < -330) race.fx.push({ k: "hit", x: a.x + nx * R, y: a.y + ny * R, v: -vn, id: a.id }); a.vx -= j2 * nx; a.vy -= j2 * ny; b.vx += j2 * nx; b.vy += j2 * ny; }
+    }
+  };
+  race.standing = () => race.order.concat(m.filter(b => !b.done).sort((a, b) => b.y - a.y).map(b => b.id));
+  return race;
+}
+
+
+/* 바닥이 무너진다: 판 하나에 한 명씩만 선다. 빨간 판이 무너질 때 그 위에 있으면 탈락이라 애매한 순간이 없다.
+   goal: 몇 명이 떨어지면 끝나는지. 동시에 떨어지지 않고 한 명씩 차례로 떨어진다. */
+function createFloor(n, seed, goal = n - 1) {
+  const rnd = makeRandom(seed), S = 150, R = 52, T = Math.max(n + 2, Math.ceil(n * 1.3)), cols = Math.ceil(Math.sqrt(T * 1.55)), rows = Math.ceil(T / cols);
+  const tiles = Array.from({ length: cols * rows }, (_, i) => ({ x: (i % cols - (cols - 1) / 2) * S, y: (Math.floor(i / cols) - (rows - 1) / 2) * S, on: true, who: -1, warn: 0, fall: 0 }));
+  const start = shuffle(tiles, rnd), m = Array.from({ length: n }, (_, id) => { const t = start[id]; t.who = id; return { id, x: t.x, y: t.y, z: 0, tile: t, hop: null, out: 0, scared: 0 }; });
+  const g = { kind: "floor", S, R, m, tiles, t: 0, gone: [], fx: [], phase: "roam", until: 1.3, focus: null, quiet: 0, count: 0 };
+  const alive = () => m.filter(b => !b.out), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), fx = (k, o, v = 0, id) => g.fx.push({ k, x: o.x, y: o.y, v, id });
+  let nextHop = .3, queue = [], plan = [];
+  g.alive = alive; g.best = () => alive().map(b => b.id).concat(g.gone.slice().reverse());
+  function hop(b, reach) {
+    const to = shuffle(tiles.filter(t => t.on && t.who < 0 && !t.warn && far(t, b.tile) < S * reach), rnd).sort((p, q) => far(p, b.tile) - far(q, b.tile))[0];
+    if (!to) return false;
+    b.hop = { t: g.t, d: .26 + far(to, b.tile) / S * .07, x: b.x, y: b.y }; b.tile.who = -1; to.who = b.id; b.tile = to; b.scared = 0; fx("hop", b, 0, b.id); return true;
+  }
+  function warn() {
+    const on = tiles.filter(t => t.on), live = alive(), L = live.length, cx = live.reduce((s, b) => s + b.x, 0) / L, cy = live.reduce((s, b) => s + b.y, 0) / L;
+    const score = new Map(on.map(t => [t, Math.hypot(t.x - cx, t.y - cy) + rnd() * S * 4])), by = (p, q) => score.get(q) - score.get(p);
+    const full = on.filter(t => t.who >= 0).sort(by).slice(0, Math.min(L - 1, Math.ceil(L * .46))), free = on.filter(t => t.who < 0).sort(by), keep = Math.max(2, Math.ceil(L * .34));
+    g.length = L > 8 ? 1.8 : 2.4;
+    for (const t of full.concat(free.slice(0, Math.max(0, free.length - keep)))) t.warn = g.t;
+    plan = shuffle(full, rnd).map((t, i) => ({ b: m[t.who], at: g.t + .35 + rnd() * (g.length - .8), go: i < Math.ceil(L * .12) && (g.quiet || L > 6) ? false : rnd() < .68 }));
+    for (const p of plan) p.b.scared = g.t;
+    g.focus = plan[0]?.b || null; g.phase = "warn"; g.until = g.t + g.length; g.count = 3; fx("warn", { x: 0, y: 0 }, 3);
+  }
+  function drop() {
+    const L = alive().length, hit = shuffle(tiles.filter(t => t.on && t.warn && t.who >= 0), rnd), max = Math.min(goal - g.gone.length, L - 1, Math.max(1, Math.ceil(L * .3)));
+    for (const t of hit.splice(max)) { t.warn = 0; m[t.who].scared = 0; m[t.who].saved = g.t; fx("safe", t, 0, t.who); }
+    for (const t of tiles) if (t.on && t.warn && t.who < 0) { t.on = false; t.fall = g.t; }
+    fx("crack", { x: 0, y: 0 }); queue = hit; g.quiet = hit.length ? 0 : 1; g.phase = "drop"; g.until = g.t + .12;
+  }
+  g.step = dt => {
+    g.t += dt;
+    for (const b of m) if (b.hop) { const k = Math.min(1, (g.t - b.hop.t) / b.hop.d), e = k * k * (3 - 2 * k); b.x = b.hop.x + (b.tile.x - b.hop.x) * e; b.y = b.hop.y + (b.tile.y - b.hop.y) * e; b.z = Math.sin(k * Math.PI) * 62; if (k === 1) { b.hop = null; b.z = 0; } }
+    if (g.gone.length >= goal) return;
+    if (g.phase === "roam") { if (g.t > nextHop && g.t < g.until - .3) { nextHop = g.t + .22; for (const b of alive()) if (!b.hop && rnd() < .2) hop(b, 1.5); } if (g.t > g.until) warn(); }
+    else if (g.phase === "warn") {
+      for (const p of plan) if (p.go && g.t > p.at && !p.b.hop && p.b.tile.warn) p.go = !hop(p.b, 2.4) && g.t < g.until - .45;
+      const c = Math.ceil((g.until - g.t) / g.length * 3); if (c < g.count && c > 0) { g.count = c; fx("warn", { x: 0, y: 0 }, c); }
+      if (g.t > g.until) drop();
+    } else if (g.t > g.until) {
+      const t = queue.shift();
+      if (t) { const b = m[t.who]; t.on = false; t.fall = b.out = g.t; t.who = -1; g.gone.push(b.id); g.focus = b; fx("out", b, 0, b.id); const L = n - g.gone.length; g.until = g.t + (queue.length ? L > 10 ? .2 : .5 : L > 6 ? .45 : .9); }
+      else { g.phase = "roam"; g.focus = null; nextHop = g.t; g.until = g.t + (alive().length > 8 ? .75 : 1.1); }
+    }
+  };
+  return g;
+}
+
+/* 의자 뺏기: 노래가 멈추면 가장 가까운 빈 의자로 달린다. 의자에 못 앉으면 탈락. */
+const OVAL = (() => { const p = [[1.7, 0]], len = [0]; for (let i = 1; i <= 360; i++) { const a = i * Math.PI / 180; p.push([1.7 * Math.cos(a), Math.sin(a)]); len.push(len[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); } return { p, len, all: len[360] }; })();
+function onOval(u, b, cut = 0) {   // 둘레를 u(0~1)만큼 간 자리. cut만큼 안쪽
+  const want = ((u % 1) + 1) % 1 * OVAL.all; let lo = 0, hi = 360; while (hi - lo > 1) { const c = (lo + hi) >> 1; OVAL.len[c] <= want ? lo = c : hi = c; }
+  const k = (want - OVAL.len[lo]) / (OVAL.len[hi] - OVAL.len[lo]), x = OVAL.p[lo][0] * (1 - k) + OVAL.p[hi][0] * k, y = OVAL.p[lo][1] * (1 - k) + OVAL.p[hi][1] * k;
+  return { x: x / 1.7 * Math.max(0, 1.7 * b - cut), y: y * Math.max(0, b - cut) };
+}
+function createChairs(n, seed, goal = n - 1) {
+  const rnd = makeRandom(seed), R = n > 40 ? 34 : n > 24 ? 42 : 50, size = L => Math.max(R * 4.5, L * R * 2.5 / OVAL.all);
+  const g = { kind: "chairs", R, t: 0, gone: [], fx: [], phase: "music", until: 0, chairs: [], focus: null, b: size(n), turn: 0 };
+  const m = g.m = shuffle([...Array(n).keys()], rnd).map((slot, id) => ({ id, slot, x: 0, y: 0, z: 0, out: 0, seat: null, scared: 0 })), alive = () => m.filter(b => !b.out);
+  const fx = (k, o, v = 0, id) => g.fx.push({ k, x: o.x, y: o.y, v, id });
+  let queue = [];
+  g.alive = alive; g.best = () => alive().map(b => b.id).concat(g.gone.slice().reverse());
+  function round() {
+    const live = alive().sort((a, b) => a.slot - b.slot), L = live.length; live.forEach((b, i) => { b.slot = i; b.seat = null; b.scared = 0; });
+    const out = Math.min(goal - g.gone.length, L > 20 ? 7 : L > 12 ? 5 : L > 7 ? 3 : L > 4 ? 2 : 1), c = L - out;
+    g.goalB = size(L); g.chairs = Array.from({ length: c }, (_, i) => ({ ...(c === 1 ? { x: 0, y: 0 } : onOval((i + .5) / c, g.goalB, R * 2.7)), who: -1, born: g.t + i * .015 }));
+    g.phase = "music"; g.until = g.t + 1.5 + rnd() * 1.6; g.focus = null; g.L = L; fx("music", { x: 0, y: 0 });
+  }
+  round(); m.forEach(b => Object.assign(b, onOval(b.slot / n, g.b)));
+  g.step = dt => {
+    g.t += dt; g.b += (g.goalB - g.b) * Math.min(1, dt * 3);
+    if (g.phase === "music") {
+      g.turn += dt * 330 / (g.b * OVAL.all);
+      for (const b of alive()) { const p = onOval(b.slot / g.L + g.turn, g.b), k = Math.min(1, dt * 9); b.x += (p.x - b.x) * k; b.y += (p.y - b.y) * k; b.z = Math.abs(Math.sin(g.t * 9 + b.slot)) * R * .22; }
+      if (g.t > g.until && g.gone.length < goal) { g.phase = "dash"; g.until = g.t + 3; for (const b of alive()) { b.go = g.t + .12 + rnd() * .3; b.sp = R * (9 + rnd() * 5); b.z = 0; } fx("stop", { x: 0, y: 0 }); }
+    } else if (g.phase === "dash") {
+      const free = g.chairs.filter(c => c.who < 0);
+      for (const b of shuffle(alive().filter(b => !b.seat && g.t > b.go), rnd)) {
+        let c = null, d = 1e9; for (const x of free) if (x.who < 0) { const q = Math.hypot(x.x - b.x, x.y - b.y); if (q < d) { d = q; c = x; } }
+        if (!c) break;
+        const s = b.sp * dt; b.z = Math.abs(Math.sin(g.t * 22 + b.id)) * R * .2;
+        if (d <= s + 2) { c.who = b.id; b.seat = c; b.x = c.x; b.y = c.y; b.z = 0; fx("sit", c, 0, b.id); } else { b.x += (c.x - b.x) / d * s; b.y += (c.y - b.y) / d * s; }
+      }
+      if (g.chairs.every(c => c.who >= 0)) {
+        queue = shuffle(alive().filter(b => !b.seat), rnd); queue.forEach(b => { b.scared = g.t; b.z = 0; }); g.focus = queue[0]; g.phase = "out"; g.until = g.t + (g.L > 8 ? .7 : 1.1); fx("full", { x: 0, y: 0 });
+      }
+    } else if (g.t > g.until && g.gone.length < goal) {
+      const b = queue.shift();
+      if (b) { b.out = g.t; g.gone.push(b.id); g.focus = b; fx("out", b, 0, b.id); g.until = g.t + (queue.length ? g.L > 10 ? .24 : .6 : .6); if (queue.length) g.next = queue[0]; } else round();
+    }
+    if (g.phase === "out") {   // 못 앉은 사람끼리, 또 앉은 사람과 겹치지 않게 살짝 비켜 선다
+      for (const a of queue) for (const b of m) if (a !== b && !b.out) { const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1; if (d < R * 2.1) { a.x += dx / d * (R * 2.1 - d) * dt * 8 + (d < 2 ? 1 : 0); a.y += dy / d * (R * 2.1 - d) * dt * 8; } }
+    }
+  };
+  return g;
+}
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), cv = $("cv"), cx = cv.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const COLORS = ["#FF6B6B", "#FFD23F", "#4ADE80", "#4DA8FF", "#B98CFF", "#FF9A3D", "#FF8AC4", "#2EE0CF", "#D4F04A", "#9FB4FF", "#FFB199", "#8FE3FF"], INK = "#25264A", FONT = '"Jua","맑은 고딕","Malgun Gothic",sans-serif', MAKE = { race: createRace, floor: createFloor, chairs: createChairs };
+const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+let cfg = { game: "floor", mode: "num", rule: "last", last: 28, skip: "", names: "", groups: 7, teams: 7, count: 1, once: true }, gone = { num: [], name: [] };
+cfg.rule = "first"; try { Object.assign(cfg, JSON.parse(localStorage.hangyeolPick || "{}")); } catch { }
+if (!MAKE[cfg.game]) cfg.game = "floor";
+let g = null, who = [], cam = { x: 0, y: 0, s: 1 }, bits = [], rings = [], says = [], shake = 0, flash = 0, slow = 1, rest = 0, count = 0, over = false, fast = false, muted = false, leader = -1, leadT = 0, beat = 0, lastAlive = 0;
+const person = () => cfg.mode === "num" || cfg.mode === "name";
+
+/* ── 설정 ── */
+function show(text) {
+  for (const k of ["game", "mode", "rule"]) for (const b of $(k).children) b.setAttribute("aria-pressed", b.dataset.v === cfg[k]);
+  const [a, b] = $("rule").children; [a.textContent, b.textContent] = cfg.game === "race" ? ["먼저 도착한 사람", "꼴찌로 도착한 사람"] : ["마지막까지 남은 사람", cfg.game === "chairs" ? "먼저 탈락한 사람" : "먼저 떨어진 사람"];
+  document.querySelectorAll("[data-for]").forEach(e => e.hidden = !e.dataset.for.split(" ").includes(cfg.mode));
+  for (const k of ["last", "skip", "names", "groups", "teams", "count"]) $(k).value = cfg[k]; $("once").checked = cfg.once;
+  const out = person() && cfg.once ? gone[cfg.mode] : []; $("msg").textContent = text || (out.length ? `이미 뽑힌 ${out.length}명은 빠져요: ${out.join(", ")}` : "");
+}
+function read() {
+  for (const k of ["skip", "names"]) cfg[k] = $(k).value;
+  for (const k of ["last", "groups", "teams", "count"]) { const e = $(k); cfg[k] = Math.max(+e.min, Math.min(+e.max, Math.round(+e.value) || +e.min)); }
+  cfg.once = $("once").checked; try { localStorage.hangyeolPick = JSON.stringify(cfg); } catch { }
+}
+function people() {
+  if (cfg.mode === "order") return Array.from({ length: cfg.groups }, (_, i) => `${i + 1}모둠`);
+  let all; if (cfg.mode === "name") all = [...new Set(cfg.names.split(/[\n,]/).map(s => s.trim()).filter(Boolean))].slice(0, 60);
+  else { const no = new Set((cfg.skip.match(/\d+/g) || []).map(Number)); all = Array.from({ length: cfg.last }, (_, i) => i + 1).filter(i => !no.has(i)).map(i => i + "번"); }
+  return person() && cfg.once ? all.filter(x => !gone[cfg.mode].includes(x)) : all;
+}
+const need = n => !person() ? n - 1 : cfg.rule === "first" ? n - Math.min(cfg.count, n - 1) : Math.min(cfg.count, n - 1);   // 몇 명이 탈락하면 끝나나
+const make = (n, seed, goal) => MAKE[cfg.game](n, seed, goal);
+function start() {
+  read(); who = people();
+  if (who.length < 2 && person() && gone[cfg.mode].length) { gone[cfg.mode] = []; who = people(); }
+  if (who.length < 2) { back(); return show(cfg.mode === "name" ? "이름을 두 명 이상 적어 주세요." : "두 명 이상 있어야 해요."); }
+  if (cfg.mode === "team" && who.length < cfg.teams) { back(); return show("모둠 수가 학생 수보다 많아요."); }
+  who = shuffle(who, rand);   // 어느 말이 누구인지 매번 섞는다 → 모두 똑같은 확률
+  cfg.count = Math.min(cfg.count, who.length - 1); g = make(who.length, rand() * 4294967296, need(who.length)); reset(); over = false; count = 3; say("3", .9); tone(330, .15, .2);
+  document.body.className = "play"; document.activeElement.blur();
+}
+function reset() { cam = { x: 0, y: 0, s: 0 }; bits = []; rings = []; says = []; shake = flash = rest = 0; slow = 1; leader = -1; lastAlive = 99; shotT = 0; near = false; }
+function back() { g = null; demo = null; reset(); document.body.className = ""; show(); }
+
+/* ── 소리 ── */
+let au = null;
+function ready() { if (muted) return null; try { au ||= new AudioContext(); if (au.state === "suspended") au.resume(); return au; } catch { return null; } }
+function tone(f, d, v = .12, type = "triangle", to = f) { const a = ready(); if (!a) return; const o = a.createOscillator(), n = a.createGain(), t = a.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); n.gain.setValueAtTime(v, t); n.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(n).connect(a.destination); o.start(t); o.stop(t + d); }
+function boom(d = .4, v = .3, cut = 600) { const a = ready(); if (!a) return; const b = a.createBuffer(1, a.sampleRate * d, a.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = (Math.random() * 2 - 1) * (1 - i / c.length) ** 2; const s = a.createBufferSource(), f = a.createBiquadFilter(), n = a.createGain(); s.buffer = b; f.type = "lowpass"; f.frequency.value = cut; n.gain.value = v; s.connect(f).connect(n).connect(a.destination); s.start(); tone(110, d, v * .7, "sine", 38); }
+
+/* ── 효과 ── */
+let shotT = 0, near = false, star = null;
+const say = (text, size = 1, color = "#fff") => { says = [{ text, size, color, t: 0 }]; };
+const spark = (x, y, n, v, c, life = .5) => { if (calm) n = Math.min(n, 3); for (let i = 0; i < n && bits.length < 700; i++) { const a = Math.random() * 6.28, q = v * (.25 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, c, t: 0, life: life * (.5 + Math.random()), w: 5 + Math.random() * 7 }); } };
+const ring = (x, y, r, c, w, from) => rings.push({ x, y, r, c, w, from, t: 0 });
+let hitT = 0;
+function effects() {
+  const few = g.kind !== "race" && who.length - g.gone.length <= 8;
+  for (const e of g.fx) {
+    const c = e.id === undefined ? "#fff" : COLORS[e.id % COLORS.length], name = who[e.id];
+    if (e.k === "hit") { spark(e.x, e.y, Math.min(8, e.v / 80), e.v * .5, c, .35); if (e.v > 520) { shake = Math.max(shake, 5); ring(e.x, e.y, 44, "#fff", 5); } const n = performance.now(); if (n - hitT > 45) { hitT = n; tone(340 + Math.random() * 460, .06, Math.min(.1, e.v / 6000), "sine"); } }
+    else if (e.k === "boost") { spark(e.x, e.y, 10, 300, "#FFD23F", .45); tone(300, .25, .08, "sawtooth", 1300); }
+    else if (e.k === "blast") { spark(e.x, e.y, 30, 620, "#FF9A3D", .7); spark(e.x, e.y, 14, 400, "#FFF0A8", .6); ring(e.x, e.y, e.v * 1.25, "#FFD23F", 16); shake = Math.max(shake, 14); flash = Math.max(flash, .16); boom(); }
+    else if (e.k === "goal") { spark(e.x, e.y, 24, 500, c, .8); shake = Math.max(shake, 6); tone(880, .2, .12); }
+    else if (e.k === "hop") { tone(420 + Math.random() * 260, .1, .035, "sine", 900); }
+    else if (e.k === "warn") { tone(e.v === 1 ? 620 : 440, .14, .16, "square"); if (e.v === 3) shotT = 0; say(String(e.v), .62, e.v === 1 ? "#FF6B6B" : "#FFD23F"); }
+    else if (e.k === "crack") { shake = Math.max(shake, 12); boom(.5, .28, 420); }
+    else if (e.k === "safe") { ring(e.x, e.y, 130, "#4ADE80", 12); tone(660, .25, .12, "triangle", 1100); if (few) say(`${name} 살았다!`, .4, "#7CF5A5"); }
+    else if (e.k === "out") { spark(e.x, e.y, 16, 420, c, .7); ring(e.x, e.y, 120, "#fff", 12); shake = Math.max(shake, 6); tone(620, .45, .15, "triangle", 110); if (few) say(`${name} 탈락!`, .4, "#fff"); }
+    else if (e.k === "sit") { spark(e.x, e.y, 5, 220, c, .35); tone(700 + Math.random() * 200, .07, .06, "sine"); }
+    else if (e.k === "stop") { say("멈췄다!", .55, "#FFD23F"); tone(900, .22, .16, "square", 420); shake = Math.max(shake, 6); }
+    else if (e.k === "full" && few && g.focus) say("앗, 자리가 없다!", .36, "#FFD23F");
+  }
+  g.fx.length = 0;
+}
+const TUNE = [523, 659, 784, 659, 880, 784, 659, 587, 523, 587, 659, 784, 698, 587, 494, 587]; let noteT = 0, note = 0;
+
+/* ── 진행 ── */
+const decided = () => { const n = who.length, k = cfg.count; if (g.kind !== "race") return g.gone.length >= need(n); if (!person()) return g.order.length === n; return cfg.rule === "first" ? g.order.length >= k : g.order.length >= n - k; };
+function update(dt) {
+  if (!g) return;
+  if (over) { if (g.kind !== "race") { g.step(Math.min(dt, .02)); g.fx.length = 0; } return; }   // 마지막 탈락 장면까지 보여 준다
+  if (count > 0) { const a = Math.ceil(count); count -= dt * 1.35; const b = Math.ceil(count); if (b !== a) { if (b > 0) { say(String(b), .9); tone(330, .15, .2); } else { say("출발!", .8, "#FFD23F"); tone(660, .5, .22, "triangle", 990); shake = 8; } } return; }
+  const best = g.best(), n = who.length; let tight = 0;
+  if (g.kind === "race") {
+    const lastOne = person() && cfg.rule === "last", key = g.m[lastOne ? best[n - 1] : best[Math.min(g.order.length, n - 1)]];
+    if (!lastOne && !g.order.length && g.finish - key.y < 330) tight = 1; if (lastOne && n - g.order.length <= cfg.count + 1) tight = g.finish - key.y < 500 ? 1 : 0;
+    if (best[0] !== leader && !g.order.length) { if (leader >= 0 && g.t - leadT > 1.6 && g.t > 3) { say(`${who[best[0]]} 역전!`, .42, COLORS[best[0] % COLORS.length]); tone(500, .2, .1, "triangle", 900); near = true; shotT = 2.2; } if (leader < 0 || g.t - leadT > 1.6) leadT = g.t; leader = best[0]; }
+    if (tight && !g.tightSaid) { g.tightSaid = 1; say("거의 다 왔다!", .42, "#FFD23F"); }
+  } else {
+    const left = n - g.gone.length; if (left !== lastAlive) { for (const k of [20, 10]) if (left <= k && lastAlive > k && n > k) { say(`${left}명 남았다!`, .42, "#FFD23F"); break; } lastAlive = left; }
+    if (left === 2 && n > 2 && need(n) === n - 1 && !g.duel && (g.phase === "roam" || g.phase === "music")) { g.duel = 1; say("마지막 승부!", .45, "#FF8A80"); }
+    tight = left <= 3 && n > 3 && (g.phase === "dash" || g.phase === "warn" && g.until - g.t < .9) ? 1 : 0;
+    if (g.kind === "chairs" && g.phase === "music") { noteT -= dt * (fast ? 2 : 1); if (noteT < 0) { noteT = .17; tone(TUNE[note++ % TUNE.length], .16, .11, "triangle"); if (note % 4 === 1) tone(131, .14, .12, "sine"); } }
+  }
+  if (tight && !calm) { beat -= dt; if (beat < 0) { beat = .5; tone(75, .16, .4, "sine", 42); } }
+  slow += ((tight && !calm ? g.kind === "race" ? .42 : .6 : 1) - slow) * Math.min(1, dt * 7);
+  rest += dt * slow * (fast ? 2 : 1) * (g.kind === "race" && g.t > 24 ? 1.7 : 1);
+  while (rest > 1 / 240) { g.step(1 / 240); rest -= 1 / 240; if (decided()) break; }
+  effects(); if (decided()) finish();
+}
+function finish() {
+  over = true; const o = g.best().map(i => who[i]), k = Math.min(cfg.count, o.length), win = $("win"), list = $("list"); win.textContent = list.textContent = ""; list.className = win.className = "";
+  const row = (b, t) => { const d = document.createElement("div"), e = document.createElement("b"); e.textContent = b; d.append(e, t); list.append(d); };
+  if (cfg.mode === "order") { $("title").textContent = "모둠 순서가 정해졌어요"; list.className = "order"; o.forEach((x, i) => row(i + 1, x)); }
+  else if (cfg.mode === "team") { $("title").textContent = "우리 모둠은?"; list.className = "team"; const t = Array.from({ length: cfg.teams }, () => []); o.forEach((x, i) => t[i % cfg.teams].push(x)); t.forEach((x, i) => row(`${i + 1}모둠`, x.sort((p, q) => parseInt(p) - parseInt(q)).join(", "))); }
+  else { const got = cfg.rule === "first" ? o.slice(0, k) : o.slice(-k).reverse(); $("title").textContent = $("rule").children[cfg.rule === "first" ? 0 : 1].textContent; win.textContent = got.join("  "); win.className = got.length > 1 ? "many" : got[0].length > 3 ? "name" : ""; if (cfg.once) gone[cfg.mode].push(...got); }
+  flash = .5; shake = 12; boom(.6, .35, 900); [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, .3, .16), 150 + i * 110));
+  star = g.m[cfg.rule === "last" && person() ? (g.kind === "race" ? g.best()[o.length - 1] : g.gone[0]) : g.best()[0]]; for (const c of COLORS) spark(star.x, star.y, 14, 900, c, 1.4); says = [];
+  setTimeout(() => { if (over && g) { document.body.className = "end"; win.style.animation = "none"; win.offsetWidth; win.style.animation = ""; $("again").focus(); } }, 1700);
+}
+
+/* ── 그리기 ── */
+let demo = null, demoKind = "";
+/* 중계 카메라: 전체를 보여 주다가 위험한 사람·1등에게 바짝 다가간다. 돌려주는 값은 화면에 꽉 채울 네모 {x, y, w, h} */
+function aim(r, dt, on, vw, vh) {
+  shotT -= dt;
+  if (on && over && star) return { x: star.x, y: star.y - r.R * .4, w: r.R * 11, h: r.R * 6, q: 4 };
+  if (r.kind === "race") {
+    const n = r.m.length, best = r.best(), lastOne = on && person() && cfg.rule === "last" && r.order.length > n * .55, a = r.m[lastOne ? best[n - 1] : best[Math.min(r.order.length, n - 1)]];
+    if (shotT < 0) { near = !near; shotT = near ? 3.6 : 1.8; }
+    const close = !calm && (slow < .8 || near && on && r.t > 1.5), w = close ? slow < .8 ? 330 : 390 : on && r.t > 2 && !calm ? 660 : W + 16, h = w * vh / vw;
+    return { x: w < W ? Math.max(w / 2 - 12, Math.min(W + 12 - w / 2, a.x)) : W / 2, y: Math.min(r.finish + 130 - h / 2, a.y + h * (close ? .1 : .06)), w, h: 10, q: close ? 5 : 3.5 };
+  }
+  const f = r.focus, left = r.m.length - r.gone.length;
+  if (r.kind === "floor") {
+    let x1 = 1e9, x2 = -1e9, y1 = 1e9, y2 = -1e9; for (const t of r.tiles) if (t.on) { x1 = Math.min(x1, t.x); x2 = Math.max(x2, t.x); y1 = Math.min(y1, t.y); y2 = Math.max(y2, t.y); }
+    const wide = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 6, w: x2 - x1 + r.S * 1.25, h: y2 - y1 + r.S * 1.5, q: 2.6 };
+    if (calm || !on || !f) return wide;
+    const into = r.length - (r.until - r.t), close = r.phase === "warn" ? into > .25 && into < r.length * (left > 8 ? .62 : .8) : left <= 8;
+    const size = r.S * (left > 8 ? 3.4 : 2.9); return close && wide.w > size * 1.2 ? { x: f.x, y: f.y, w: size, h: size * .62, q: 6 } : { ...wide, q: 5 };
+  }
+  const b = r.b, wide = { x: 0, y: 0, w: b * 3.4 + r.R * 3, h: b * 2 + r.R * 3.6, q: 3 };
+  if (calm || !on) return wide;
+  if (r.phase === "dash") return { x: 0, y: 0, w: wide.w * (left > 12 ? .94 : .78), h: wide.h * (left > 12 ? .94 : .78), q: 5 };
+  if (r.phase === "out") { const t = r.next && !r.next.out && r.t > r.until - .3 ? r.next : f; return left > 9 ? { x: t.x * .12, y: t.y * .12, w: wide.w * .9, h: wide.h * .9, q: 4 } : { x: t.x, y: t.y, w: r.R * 9, h: r.R * 5.6, q: 6 }; }
+  return wide;
+}
+/* 동글동글한 말 하나: 번호가 제일 크게, 눈은 머리 위에 */
+function buddy(b, R, o = {}) {
+  const c = COLORS[b.id % COLORS.length], y = b.y - (b.z || 0), on = !!g, t = on ? who[b.id] : "", m = /^(\d+)(번|모둠)$/.exec(t), s = m ? m[1] : t, wide = o.scared, lw = R * .11;
+  cx.lineWidth = lw; cx.strokeStyle = INK; cx.fillStyle = c; cx.beginPath(); cx.arc(b.x, y, R, 0, 6.29); cx.fill(); cx.stroke();
+  const er = R * (wide ? .31 : .26), ey = y - R * .84, bl = !wide && (now / 1000 + b.id * .73) % 3.1 < .12;
+  for (const d of [-1, 1]) { const ex = b.x + d * R * .36; cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(ex, ey, er, 0, 6.29); cx.fill(); cx.lineWidth = lw * .8; cx.stroke(); cx.fillStyle = INK; cx.beginPath(); if (bl) cx.rect(ex - er * .7, ey - er * .1, er * 1.4, er * .24); else cx.arc(ex + (o.lx || 0) * er * .35, ey + (o.ly ?? .3) * er * .35, er * (wide ? .38 : .55), 0, 6.29); cx.fill(); }
+  if (!on) { cx.lineWidth = lw; cx.lineCap = "round"; cx.beginPath(); cx.arc(b.x, y + R * .02, R * .32, .4, 2.74); cx.stroke(); return; }
+  const size = m ? R * (s.length > 1 ? 1.25 : 1.45) : R * Math.min(1.15, 2 / Math.max(2, s.length)); cx.fillStyle = INK; cx.font = `${size}px ${FONT}`; cx.fillText(s, b.x, y + R * .12);
+}
+const shade = (x, y, w, h) => { cx.fillStyle = "rgba(37,38,74,.22)"; cx.beginPath(); cx.ellipse(x, y, w, h, 0, 0, 6.29); cx.fill(); };
+const box = (x, y, w, h, q) => { cx.beginPath(); cx.roundRect(x, y, w, h, q); };
+let now = 0;
+const zoom = () => Math.max(1, Math.min(innerWidth / 1366, innerHeight / 768));   // 큰 화면(TV)에서는 순위판도 같이 커진다
+const BACK = { race: "#33356B", floor: "#59BDF2", chairs: "#FFE9B8" };
+function draw(dt) {
+  now = performance.now();
+  const dpr = devicePixelRatio || 1, vw = innerWidth, vh = innerHeight; if (cv.width !== Math.round(vw * dpr) || cv.height !== Math.round(vh * dpr)) { cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); }
+  const r = g || demo; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = BACK[cfg.game]; cx.fillRect(0, 0, vw, vh); if (!r) return;
+  const on = !!g, ended = document.body.className === "end", L = on ? r.kind === "race" ? 70 : 10 : 450, Rt = on && !ended ? vw - 270 * zoom() : vw - 10, bw = Math.max(200, Rt - L), mid = (L + Rt) / 2, a = aim(r, dt, on, bw, vh), ts = Math.min(bw / a.w, vh / a.h);
+  if (!cam.s) cam = { x: a.x, y: a.y, s: ts }; const q = Math.min(1, dt * a.q * (fast ? 1.6 : 1)); cam.x += (a.x - cam.x) * q; cam.y += (a.y - cam.y) * q; cam.s *= (ts / cam.s) ** q;
+  const jx = calm ? 0 : (Math.random() - .5) * shake, jy = calm ? 0 : (Math.random() - .5) * shake; shake *= Math.exp(-6 * dt);
+  cx.save(); cx.translate(mid + jx, vh / 2 + jy); cx.scale(cam.s, cam.s); cx.translate(-cam.x, -cam.y); cx.lineCap = cx.lineJoin = "round"; cx.textAlign = "center"; cx.textBaseline = "middle";
+  const top = cam.y - vh / 2 / cam.s - 60, bot = cam.y + vh / 2 / cam.s + 60;
+  if (r.kind === "race") race(r, (p, z = p) => z > top && p < bot, top, bot, on); else if (r.kind === "floor") floor(r); else chairs(r);
+  for (const e of rings) { e.t += dt * 2.2; const z = 1 - (1 - Math.min(1, e.t)) ** 3; cx.globalAlpha = Math.max(0, 1 - e.t); cx.strokeStyle = e.c; cx.lineWidth = e.w * (1 - e.t * .6); cx.beginPath(); cx.arc(e.x, e.y, Math.max(1, e.r * z), 0, 6.29); cx.stroke(); } rings = rings.filter(e => e.t < 1);
+  for (const p of bits) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .97; p.vy = p.vy * .97 + 500 * dt; const k = Math.max(0, 1 - p.t / p.life); cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, p.w * k, 0, 6.29); cx.fill(); } bits = bits.filter(p => p.t < p.life);
+  cx.globalAlpha = 1; if (on && over && star && !star.out) { cx.fillStyle = "#FFD23F"; cx.strokeStyle = INK; cx.lineWidth = r.R * .1; const w = r.R * .62, x = star.x, y = star.y - (star.z || 0) - r.R * 1.12; cx.beginPath(); cx.moveTo(x - w, y); cx.lineTo(x - w * 1.1, y - w); cx.lineTo(x - w * .45, y - w * .5); cx.lineTo(x, y - w * 1.25); cx.lineTo(x + w * .45, y - w * .5); cx.lineTo(x + w * 1.1, y - w); cx.lineTo(x + w, y); cx.closePath(); cx.fill(); cx.stroke(); }
+  cx.restore();
+  if (on && r.kind === "race") { const h = vh - 90, x = 36; cx.fillStyle = "#5D60A8"; box(x - 7, 40, 14, h, 7); cx.fill(); cx.fillStyle = "#fff"; box(x - 24, 40 + h, 48, 10, 5); cx.fill(); const ids = r.best().slice().reverse(); cx.strokeStyle = INK; cx.lineWidth = 2; for (const id of ids) { const b = r.m[id], z = id === ids[ids.length - 1] ? 14 : 8; cx.fillStyle = COLORS[id % COLORS.length]; cx.beginPath(); cx.arc(x, 40 + h * Math.max(0, Math.min(1, b.done ? 1 : b.y / r.finish)), z, 0, 6.29); cx.fill(); cx.stroke(); } }
+  cx.textAlign = "center"; cx.textBaseline = "middle"; cx.lineJoin = "round";
+  for (const s of says) { s.t += dt; const a = s.t < .1 ? s.t / .1 : s.t > .75 ? Math.max(0, 1 - (s.t - .75) / .3) : 1, big = s.text.length < 3, z = s.t < .22 ? 1 + Math.sin(s.t / .22 * 3.14) * .25 : 1; let k = s.size * Math.min(vh * .48, bw * .42); cx.font = `${k}px ${FONT}`; const tw = cx.measureText(s.text).width; if (tw > bw * .94) k *= bw * .94 / tw; k *= z; cx.globalAlpha = a; cx.font = `${k}px ${FONT}`; cx.lineWidth = k * .2; cx.strokeStyle = INK; const y = s.size > .75 ? vh * .5 : Math.max(k * .62, vh * (big ? .17 : .12)); cx.strokeText(s.text, mid, y); cx.fillStyle = s.color; cx.fillText(s.text, mid, y); } says = says.filter(s => s.t < 1.05); cx.globalAlpha = 1;
+  if (flash > .01 && !calm) { cx.fillStyle = `rgba(255,255,255,${flash})`; cx.fillRect(0, 0, vw, vh); flash *= Math.exp(-7 * dt); }
+}
+function floor(r) {
+  const S = r.S, w = S - 12, fallen = t => Math.min(1, (r.t - t) / .75);
+  cx.fillStyle = "rgba(255,255,255,.5)"; for (let i = 0; i < 9; i++) { const x = ((i * 397 + r.t * 14) % 2600) - 1300, y = (i * 263) % 1300 - 650; cx.beginPath(); cx.arc(x, y, 46, 0, 6.29); cx.arc(x + 52, y - 18, 60, 0, 6.29); cx.arc(x + 112, y, 46, 0, 6.29); cx.fill(); }
+  const slab = t => { const hot = t.warn && Math.sin((r.t - t.warn) * (r.phase === "warn" && r.until - r.t < .8 ? 38 : 20)) > -.2, sh = t.warn && t.on ? Math.sin(r.t * 60 + t.x) * 2.5 : 0, x = t.x - w / 2 + sh, y = t.y - w / 2; cx.fillStyle = hot ? "#B8261B" : t.warn ? "#C98A00" : "#B9A47F"; box(x, y + 18, w, w, 26); cx.fill(); cx.fillStyle = hot ? "#FF5A4E" : t.warn ? "#FFC83A" : "#FFF6DF"; box(x, y, w, w, 26); cx.fill(); };
+  for (const t of r.tiles) if (!t.on && t.fall && fallen(t.fall) < 1) { const k = fallen(t.fall); cx.save(); cx.translate(t.x, t.y + k * k * 260); cx.rotate(k * .5 * (t.x > 0 ? 1 : -1)); cx.scale(1 - k * .7, 1 - k * .7); cx.translate(-t.x, -t.y); cx.globalAlpha = 1 - k * k; slab(t); cx.restore(); }
+  for (const b of r.m) if (b.out && fallen(b.out) < 1) { const k = fallen(b.out); cx.save(); cx.translate(b.x, b.y + k * k * 230 - Math.sin(k * 3.14) * 40); cx.rotate(k * 3 * (b.id % 2 ? 1 : -1)); cx.scale(1 - k * .75, 1 - k * .75); cx.translate(-b.x, -b.y); cx.globalAlpha = 1 - k ** 3; buddy(b, r.R, { scared: 1 }); cx.restore(); }
+  cx.globalAlpha = 1; for (const t of r.tiles) if (t.on) slab(t);
+  for (const b of r.m.filter(b => !b.out).sort((p, q) => p.y - q.y)) { const jump = star === b && over ? Math.abs(Math.sin(now / 130)) * 26 : 0; shade(b.x, b.y + r.R * .86, r.R * .7, r.R * .2); const z = b.z; b.z += jump; const sh = b.scared && !b.hop && b.tile.warn ? Math.sin(r.t * 50) * 3 : 0; b.x += sh; buddy(b, r.R, { scared: b.scared && b.tile.warn, lx: b.hop ? Math.sign(b.tile.x - b.hop.x) : Math.sin(r.t * 1.3 + b.id * 2), ly: .2 }); b.x -= sh; b.z = z; }
+}
+function chairs(r) {
+  const R = r.R, b = r.b; cx.fillStyle = "#FF9FB2"; cx.beginPath(); cx.ellipse(0, 0, b * 1.7 + R * 1.7, b + R * 1.7, 0, 0, 6.29); cx.fill(); cx.strokeStyle = "#fff"; cx.lineWidth = 6; cx.setLineDash([18, 18]); cx.beginPath(); cx.ellipse(0, 0, b * 1.7 + R * 1.4, b + R * 1.4, 0, 0, 6.29); cx.stroke(); cx.setLineDash([]);
+  cx.fillStyle = "#FFC2CD"; cx.beginPath(); cx.ellipse(0, 0, Math.max(R, b * 1.7 - R * 1.35), Math.max(R, b - R * 1.35), 0, 0, 6.29); cx.fill();
+  if (r.phase === "music") for (let i = 0; i < 5; i++) { const k = (r.t * .7 + i / 5) % 1; cx.globalAlpha = Math.sin(k * 3.14); cx.fillStyle = INK; cx.font = `${R * 1.5}px "Segoe UI Symbol","맑은 고딕",sans-serif`; cx.fillText(i % 2 ? "♪" : "♫", (i - 2) * R * 1.5 + Math.sin(r.t * 4 + i) * 12, b * .25 - k * b * .7); } cx.globalAlpha = 1;
+  for (const c of r.chairs) { const k = Math.max(0, Math.min(1, (r.t - c.born) * 5)), z = R * .92 * k; cx.fillStyle = cx.strokeStyle = INK; cx.lineWidth = R * .16; cx.beginPath(); for (const d of [-1, 1]) { cx.moveTo(c.x + d * z * .66, c.y + z * .5); cx.lineTo(c.x + d * z * .74, c.y + z * 1.2); } cx.stroke(); cx.lineWidth = R * .1; cx.fillStyle = "#3D6BFF"; box(c.x - z * .85, c.y - z * 1.15, z * 1.7, z * 1.3, z * .4); cx.fill(); cx.stroke(); cx.fillStyle = "#86A6FF"; box(c.x - z, c.y + z * .12, z * 2, z * .62, z * .3); cx.fill(); cx.stroke(); }
+  for (const p of r.m.filter(p => !p.out || r.t - p.out < .7).sort((p, q) => p.y - q.y)) {
+    const left = p.scared && !p.seat; if (p.out) { const k = (r.t - p.out) / .7; cx.save(); cx.translate(p.x + (p.x >= 0 ? 1 : -1) * k * R * 9, p.y - Math.sin(k * 3) * R * 4); cx.rotate(k * 9); cx.scale(1 - k * .6, 1 - k * .6); cx.translate(-p.x, -p.y); cx.globalAlpha = 1 - k * k; buddy(p, R, { scared: 1 }); cx.restore(); continue; }
+    if (!p.seat) shade(p.x, p.y + R * .95, R * .7, R * .18); const z = p.z; p.z += (p.seat ? R * .2 : 0) + (star === p && over ? Math.abs(Math.sin(now / 130)) * R * .5 : 0); const x = p.x; if (left) p.x += Math.sin(r.t * 45) * 3; buddy(p, R * (p.seat ? .9 : 1), { scared: left, lx: r.phase === "music" ? Math.sign(-p.y) : 0 }); p.x = x; p.z = z;
+    if (left) { cx.strokeStyle = "#fff"; cx.lineWidth = R * .4; const d = R * .27, x = p.x + R * .8, y = p.y + R * .78; for (const c of ["#fff", "#E8261B"]) { cx.strokeStyle = c; cx.lineWidth = R * (c === "#fff" ? .44 : .25); cx.beginPath(); cx.moveTo(x - d, y - d); cx.lineTo(x + d, y + d); cx.moveTo(x + d, y - d); cx.lineTo(x - d, y + d); cx.stroke(); } }
+  }
+}
+function race(r, seen, top, bot, on) {
+  cx.fillStyle = "#42458A"; cx.fillRect(0, top, W, bot - top); cx.fillStyle = "#fff"; cx.fillRect(-12, top, 12, bot - top); cx.fillRect(W, top, 12, bot - top);
+  cx.textAlign = "left"; for (const k of r.o.marks) if (seen(k.y - 20)) { cx.font = `40px ${FONT}`; cx.fillStyle = "#8C90DB"; cx.fillText(k.name, 18, k.y - 26); } cx.textAlign = "center";
+  for (const b of r.o.boost) if (seen(b.y - 40, b.y + 40)) { const p = r.t * 90 % 24; cx.save(); cx.translate(b.x, b.y); cx.fillStyle = "#6B5200"; box(-b.w, -b.h, b.w * 2, b.h * 2, 18); cx.fill(); cx.clip(); cx.strokeStyle = "#FFD23F"; cx.lineWidth = 9; for (let y = -b.h - 24 + p; y < b.h + 24; y += 24) { cx.beginPath(); for (const x of [-39, 39]) { cx.moveTo(x - 22, y - 8); cx.lineTo(x, y + 8); cx.lineTo(x + 22, y - 8); } cx.stroke(); } cx.restore(); }
+  cx.strokeStyle = "#fff"; cx.lineWidth = 11; cx.beginPath(); for (const s of r.o.segs) if (seen(Math.min(s.y1, s.y2), Math.max(s.y1, s.y2))) { cx.moveTo(s.x1, s.y1); cx.lineTo(s.x2, s.y2); } cx.stroke();
+  for (const p of r.o.pegs) if (seen(p.y)) { const h = p.hit && r.t - p.hit < .16, soon = p.bomb && p.bomb - r.t < .8; cx.beginPath(); cx.arc(p.x, p.y, p.r + (h ? 5 : 0) + (soon ? Math.sin(r.t * 45) * 3 : 0), 0, 6.29); cx.fillStyle = h ? "#fff" : p.bomb ? soon ? "#FFD23F" : "#FF5A4E" : p.bump ? "#FF8AC4" : "#fff"; cx.fill(); if (p.bomb) { cx.fillStyle = INK; cx.font = `${p.r * 1.3}px ${FONT}`; cx.fillText("!", p.x, p.y + 2); } }
+  for (const p of r.o.spin) if (seen(p.y - p.len, p.y + p.len)) { cx.strokeStyle = "#5CD0FF"; cx.lineWidth = 13; cx.beginPath(); for (let i = 0; i < p.arms; i++) { const a = p.a + i * Math.PI / p.arms, c = Math.cos(a) * p.len, z = Math.sin(a) * p.len; cx.moveTo(p.x - c, p.y - z); cx.lineTo(p.x + c, p.y + z); } cx.stroke(); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(p.x, p.y, 12, 0, 6.29); cx.fill(); }
+  cx.strokeStyle = "#FF9A3D"; cx.lineWidth = 13; cx.beginPath(); for (const p of r.o.slide) if (seen(p.y)) { cx.moveTo(p.x - p.half, p.y); cx.lineTo(p.x + p.half, p.y); } cx.stroke();
+  if (seen(r.finish, r.finish + 150)) { for (let i = 0; i < 20; i++) for (let j = 0; j < 2; j++) { cx.fillStyle = (i + j) % 2 ? "#fff" : INK; cx.fillRect(i * 40, r.finish + j * 22, 40, 22); } cx.fillStyle = "#FFD23F"; cx.font = `70px ${FONT}`; cx.fillText("도착!", W / 2, r.finish + 95); }
+  const R = r.R, ids = r.best().slice().reverse(), first = ids[ids.length - 1 - Math.min(r.order.length, ids.length - 1)];
+  for (const b of r.m) { (b.tr ||= []).push(b.x, b.y); if (b.tr.length > 24) b.tr.splice(0, 2); if (b.done || !seen(b.y)) continue; const hot = b.boost > r.t; cx.strokeStyle = hot ? "#FFD23F" : COLORS[b.id % COLORS.length]; for (let i = 2; i < b.tr.length; i += 2) { if (Math.abs(b.tr[i + 1] - b.tr[i - 1]) > 90) continue; cx.globalAlpha = i / b.tr.length * (hot ? .9 : .4); cx.lineWidth = R * 1.7 * i / b.tr.length; cx.beginPath(); cx.moveTo(b.tr[i - 2], b.tr[i - 1]); cx.lineTo(b.tr[i], b.tr[i + 1]); cx.stroke(); } cx.globalAlpha = 1; }
+  for (const id of ids) { const b = r.m[id]; if ((b.done && !(over && star === b)) || !seen(b.y)) continue; buddy(b, R, { lx: Math.max(-1, Math.min(1, b.vx / 200)), ly: 1 });
+    if (on && !/^\d+(번|모둠)$/.test(who[id])) { cx.font = `${R * 1.2}px ${FONT}`; cx.lineWidth = R * .35; cx.strokeStyle = INK; cx.strokeText(who[id], b.x, b.y - R * 1.9); cx.fillStyle = "#fff"; cx.fillText(who[id], b.x, b.y - R * 1.9); }
+    if (on && !over && id === first) { const y = b.y - R * (/^\d/.test(who[id]) ? 1.5 : 2.6); cx.fillStyle = "#FFD23F"; cx.strokeStyle = INK; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(b.x, y + 6); cx.lineTo(b.x - 13, y - 14); cx.lineTo(b.x + 13, y - 14); cx.closePath(); cx.fill(); cx.stroke(); } }
+}
+let sideT = 0;
+function side(now) {
+  if (!g || now - sideT < 150) return; sideT = now; $("side").style.zoom = zoom(); const race = g.kind === "race", n = who.length, rows = Math.max(3, Math.min(race ? 10 : 8, Math.floor((innerHeight / zoom() - (race ? 150 : 270)) / 48))), [h, s, ol] = $("side").children;
+  h.textContent = race ? "지금 순위" : "남은 사람"; if (race) s.textContent = ""; else if (s.dataset.n != n - g.gone.length || !s.textContent) { s.dataset.n = n - g.gone.length; s.textContent = n - g.gone.length; const u = document.createElement("small"); u.textContent = "명"; s.append(u); }
+  const ids = race ? g.best().slice(0, rows) : g.gone.slice().reverse().slice(0, rows);
+  ol.replaceChildren(...ids.map((id, i) => { const li = document.createElement("li"), c = document.createElement("i"); c.style.background = COLORS[id % COLORS.length]; if (race) { const b = document.createElement("b"); b.textContent = i + 1; li.append(b); } li.append(c, who[id]); return li; }));
+}
+let last = 0;
+function frame(now) {
+  requestAnimationFrame(frame);   // 먼저 예약해서, 한 장면이 잘못돼도 멈추지 않게
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  if (!g) { if (!demo || demoKind !== cfg.game || (demo.kind === "race" ? demo.order.length > 12 : demo.gone.length > 9)) { demoKind = cfg.game; demo = make(14, rand() * 4294967296); cam.s = 0; bits = []; rings = []; } if (!calm) for (let i = 0; i < Math.round(dt * 240); i++) demo.step(1 / 240); demo.fx.length = 0; }
+  update(dt); draw(dt); side(now);
+}
+for (const k of ["game", "mode", "rule"]) $(k).onclick = e => { const b = e.target.closest("button"); if (b) { read(); cfg[k] = b.dataset.v; read(); show(); } };
+$("setup").onsubmit = e => { e.preventDefault(); start(); }; $("again").onclick = start; $("back").onclick = back;
+$("close").onclick = () => { window.close(); setTimeout(back, 250); };
+$("fast").onclick = e => { fast = !fast; e.target.setAttribute("aria-pressed", fast); };
+$("mute").onclick = e => { muted = !muted; e.target.textContent = muted ? "소리 켜기" : "소리 끄기"; };
+$("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+show(); document.fonts.load('40px "Jua"', "가1").finally(() => requestAnimationFrame(frame));
+</script>
+</body>
+</html>
