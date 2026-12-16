@@ -72,10 +72,39 @@ namespace SamDoguham
                 Alignment = align, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter
             })
             {
+                // 글꼴의 줄 높이가 칸보다 크면 글자가 위로 밀리고 잘린다 → 가운데는 그대로 두고 칸을 늘려서 그린다
+                float need = f.GetHeight(g) * 1.15f;
+                if (r.Height < need) r = new RectangleF(r.X, r.Y - (need - r.Height) / 2, r.Width, need);
                 var old = g.TextRenderingHint;
                 g.TextRenderingHint = TextHint;
                 g.DrawString(text ?? "", f, brush, r, sf);
                 g.TextRenderingHint = old;
+            }
+        }
+
+        /// <summary>
+        /// 작은 이름표 글자: 글자의 실제 윤곽을 재서 칸 한가운데에 놓는다 (글꼴마다 위아래 여백이 달라도 치우치지 않게).
+        /// 그린 글자의 너비를 돌려준다. g에 null을 주면 재기만 한다.
+        /// </summary>
+        public static float DrawLabel(Graphics g, string text, float size, bool bold, RectangleF r, Color color, float dpi)
+        {
+            using (var f = Body(size, bold))
+            using (var sf = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
+            using (var p = new GraphicsPath(FillMode.Winding))
+            using (var model = new GraphicsPath())
+            {
+                float em = size * dpi / 72;
+                p.AddString(text, f.FontFamily, (int)f.Style, em, PointF.Empty, sf);
+                model.AddString("할0", f.FontFamily, (int)f.Style, em, PointF.Empty, sf);   // 높이는 늘 같은 글자로 재서 글이 바뀌어도 흔들리지 않게
+                var b = p.GetBounds();
+                if (g == null) return b.Width;
+                var h = model.GetBounds();
+                var old = g.TextRenderingHint;
+                g.TextRenderingHint = TextHint;
+                using (var brush = new SolidBrush(color))
+                    g.DrawString(text, f, brush, r.X + (r.Width - b.Width) / 2 - b.X, r.Y + (r.Height - h.Height) / 2 - h.Y, sf);
+                g.TextRenderingHint = old;
+                return b.Width;
             }
         }
 

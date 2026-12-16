@@ -336,18 +336,16 @@ namespace SamDoguham
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             float h = Height, u = h / 32f;
-            Theme.DrawText(g, "메모", Theme.Current, 12, true, new RectangleF(8 * u, 0, 60 * u, h), MemoList.Ink, StringAlignment.Near);
+            float name = Theme.DrawLabel(null, "메모", 12, true, RectangleF.Empty, MemoList.Ink, DeviceDpi);
+            Theme.DrawLabel(g, "메모", 12, true, new RectangleF(10 * u, 0, name, h), MemoList.Ink, DeviceDpi);
             if (_left > 0)
             {
                 string n = $"할 일 {_left}";
-                using (var f = Theme.Body(9.5f, true))
-                {
-                    float w = g.MeasureString(n, f).Width + 12 * u, x = 54 * u;
-                    var chip = new RectangleF(x, 6 * u, w, h - 12 * u);
-                    using (var path = Theme.Rounded(chip, chip.Height / 2 - .5f))
-                    using (var b = new SolidBrush(MemoList.Check)) g.FillPath(b, path);
-                    Theme.DrawText(g, n, Theme.Current, 9.5f, true, chip, Color.White, StringAlignment.Center);
-                }
+                float w = Theme.DrawLabel(null, n, 9.5f, true, RectangleF.Empty, Color.White, DeviceDpi) + 18 * u;
+                var chip = new RectangleF(10 * u + name + 9 * u, 5 * u, w, h - 10 * u);
+                using (var path = Theme.Rounded(chip, chip.Height / 2 - .5f))
+                using (var b = new SolidBrush(MemoList.Check)) g.FillPath(b, path);
+                Theme.DrawLabel(g, n, 9.5f, true, chip, Color.White, DeviceDpi);
             }
             foreach (var (box, id) in new[] { (FoldBox, 1), (CloseBox, 2) })
                 if (_hot == id)
@@ -494,7 +492,6 @@ namespace SamDoguham
             var now = DateTime.Now;
             using (var g = CreateGraphics())
             using (var f = Theme.Body(12))
-            using (var small = Theme.Body(9.5f))
             using (var sf = Wrap())
                 foreach (var m in _book.InOrder())
                 {
@@ -503,7 +500,7 @@ namespace SamDoguham
                     int th = (int)Math.Ceiling(g.MeasureString(m.Text, f, tw, sf).Height);
                     // 짧은 한 줄이면 적은 시각을 같은 줄 오른쪽에, 아니면 아랫줄에
                     var one = g.MeasureString(m.Text, f);
-                    bool same = th < f.GetHeight(g) * 1.6f && one.Width + g.MeasureString(m.When(now), small).Width + Px(40) < tw + Px(24);
+                    bool same = th < f.GetHeight(g) * 1.6f && one.Width + Theme.DrawLabel(null, m.When(now), 9.5f, false, RectangleF.Empty, Pale, DeviceDpi) + Px(45) < tw + Px(24);
                     var box = new Rectangle(side, y, w, Math.Max(th + Px(same ? 18 : 44), Px(40)));
                     _rows.Add(new Row
                     {
@@ -616,7 +613,6 @@ namespace SamDoguham
             g.TranslateTransform(AutoScrollPosition.X, AutoScrollPosition.Y);
             var now = DateTime.Now;
             using (var f = Theme.Body(12))
-            using (var small = Theme.Body(9.5f))
             using (var ink = new SolidBrush(Ink))
             using (var pale = new SolidBrush(Pale))
             using (var sf = Wrap())
@@ -638,7 +634,7 @@ namespace SamDoguham
                     string when = r.Memo.When(now);
                     if (when.Length > 0)
                     {
-                        float tw = g.MeasureString(when, small).Width, ch = Px(22), cw = tw + Px(26);
+                        float tw = Theme.DrawLabel(null, when, 9.5f, false, RectangleF.Empty, Pale, DeviceDpi), ch = Px(22), cw = tw + Px(33);
                         var chip = new RectangleF(r.Box.Right - Px(8) - cw, r.Box.Bottom - ch - Px(7), cw, ch);
                         using (var path = Theme.Rounded(chip, ch / 2 - .5f))
                         using (var b = new SolidBrush(Theme.Hex(done ? "#F5DE8C" : "#FFEFB5"))) g.FillPath(b, path);
@@ -648,7 +644,7 @@ namespace SamDoguham
                             g.DrawEllipse(p, face);
                             g.DrawLines(p, new[] { new PointF(face.X + face.Width / 2, face.Y + face.Height * .22f), new PointF(face.X + face.Width / 2, face.Y + face.Height / 2), new PointF(face.X + face.Width * .74f, face.Y + face.Height * .62f) });
                         }
-                        Theme.DrawText(g, when, Theme.Current, 9.5f, false, new RectangleF(face.Right + Px(1), chip.Y, chip.Right - face.Right - Px(3), ch), Pale, StringAlignment.Center);
+                        Theme.DrawLabel(g, when, 9.5f, false, new RectangleF(face.Right + Px(5), chip.Y, tw, ch), Pale, DeviceDpi);
                     }
                     if (r == _hover && r.Box.Height < Px(54))   // 한 줄짜리는 X 자리와 시각이 겹쳐서 바탕을 깔아 준다
                         using (var path = Theme.Rounded(new RectangleF(r.Cross.X - Px(1), r.Cross.Y, r.Cross.Width, r.Cross.Height), Px(6)))
