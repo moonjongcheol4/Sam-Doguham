@@ -49,6 +49,16 @@ namespace SamDoguham
             return true;
         }
 
+        /// <summary>목록에서 뺀다. 연결한 것이면 연결을 끊고, 연결한 폴더 안의 것이면 숨긴 목록에 적는다. 파일은 건드리지 않는다.</summary>
+        public static void Remove(List<string> items, List<string> hidden, string path)
+        {
+            hidden.RemoveAll(h => Covers(path, h));
+            if (items.RemoveAll(x => Covers(path, x)) == 0) hidden.Add(path);
+        }
+
+        /// <summary>뺐던 것을 다시 추가하면 보이게 한다. 그럴 것이 있었으면 true.</summary>
+        public static bool Unhide(List<string> hidden, string path) => hidden.RemoveAll(h => Covers(path, h) || Covers(h, path)) > 0;
+
         /// <param name="items">연결한 폴더·파일</param>
         /// <param name="files">그 안에서 찾은 파일</param>
         /// <param name="missing">지금 찾을 수 없는 연결</param>

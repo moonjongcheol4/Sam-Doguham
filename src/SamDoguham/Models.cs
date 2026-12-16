@@ -44,6 +44,7 @@ namespace SamDoguham
         public List<Shortcut> Shortcuts { get; set; } = new List<Shortcut>(); // 내 목록
         public string LessonFolder { get; set; } = "";                     // 예전(1.0.7 이하) 수업 자료 폴더. 읽을 때 LessonItems로 옮긴다
         public List<string> LessonItems { get; set; } = new List<string>(); // 연결한 수업 자료 (폴더와 파일 여러 개)
+        public List<string> LessonHidden { get; set; } = new List<string>(); // 연결한 폴더 안에서 화면에만 안 보이게 뺀 것
         public Dictionary<string, string> TabOf { get; set; } = new Dictionary<string, string>();  // 내가 옮긴 탭 (도구 id → 탭 id)
         public List<TabDef> Tabs { get; set; } = new List<TabDef>();       // 내 탭 목록 (순서·이름)
         public string LessonTab { get; set; } = "lesson";                   // "내 수업 자료"를 보여 줄 탭

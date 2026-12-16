@@ -397,7 +397,7 @@ namespace SamDoguham
         {
             var section = new Panel { Dock = DockStyle.Fill };
 
-            var head = new Panel { Dock = DockStyle.Top, Height = Px(46), Padding = new Padding(Px(6), Px(12), 0, 0) };
+            var head = new Panel { Dock = DockStyle.Top, Height = Px(52), Padding = new Padding(Px(6), Px(12), 0, 0) };
             var caption = new SmoothLabel { Text = "내 수업 자료", Font = Theme.Title(14), AutoSize = true, Dock = DockStyle.Left };
             var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(Px(10), 0, 0, 0) };
             var addFolder = Theme.FlatButton("폴더 추가", true);
@@ -412,6 +412,7 @@ namespace SamDoguham
                 int n = _settings.LessonItems.Count;
                 if (n == 0 || !Confirm($"연결한 수업 자료 {n}개를 모두 목록에서 뺄까요?\n컴퓨터에 있는 파일은 지워지지 않아요.")) return;
                 _settings.LessonItems.Clear();
+                _settings.LessonHidden.Clear();
                 if (SaveSettings()) await ScanLessonsAsync();
             };
             bar.Controls.AddRange(new Control[] { addFolder, addFiles, reload, clear });
@@ -1288,7 +1289,7 @@ namespace SamDoguham
             foreach (var path in paths)
             {
                 if (!Store.IsLocal(path) || !(Directory.Exists(path) || (File.Exists(path) && LessonFiles.KindOf(path) != null))) cannot++;
-                else if (LessonTree.Add(_settings.LessonItems, path)) added++;
+                else if (LessonTree.Add(_settings.LessonItems, path) | LessonTree.Unhide(_settings.LessonHidden, path)) added++;
                 else already++;
             }
             if (added > 0 && SaveSettings()) await ScanLessonsAsync();
@@ -1299,7 +1300,7 @@ namespace SamDoguham
             if (cannot > 0) Note(string.Join("\n", said)); else _status.Text = string.Join("  ", said);
         }
 
-        /// <summary>수업 자료를 오른쪽 클릭했을 때. 직접 연결한 것만 뺄 수 있다.</summary>
+        /// <summary>수업 자료를 오른쪽 클릭했을 때. 빼기는 이 화면에서만 안 보이게 하는 것이고 파일은 건드리지 않는다.</summary>
         private ContextMenuStrip LessonMenu(TreeNode node)
         {
             string path = node.Name;
@@ -1310,10 +1311,18 @@ namespace SamDoguham
             if (file) m.Items.Add("열기", null, (s, e) => OpenTarget(path));
             string folder = file ? Path.GetDirectoryName(path) : path;
             if (Directory.Exists(folder)) m.Items.Add(file ? "들어 있는 폴더 열기" : "폴더 열기", null, (s, e) => OpenTarget(folder));
-            if (_settings.LessonItems.Contains(path, StringComparer.OrdinalIgnoreCase))
-                m.Items.Add("목록에서 빼기 (파일은 그대로)", null, async (s, e) =>
+            m.Items.Add("목록에서 빼기 (파일은 그대로)", null, async (s, e) =>
+            {
+                int links = _settings.LessonItems.Count(x => LessonTree.Covers(path, x));
+                if (links > 1 && !Confirm($"이 안에 연결한 수업 자료 {links}개를 모두 목록에서 뺄까요?\n컴퓨터에 있는 파일은 지워지지 않아요.")) return;
+                LessonTree.Remove(_settings.LessonItems, _settings.LessonHidden, path);
+                if (SaveSettings()) await ScanLessonsAsync();
+            });
+            int hidden = file ? 0 : _settings.LessonHidden.Count(x => LessonTree.Covers(path, x));
+            if (hidden > 0)
+                m.Items.Add($"뺐던 자료 {hidden}개 다시 보이기", null, async (s, e) =>
                 {
-                    _settings.LessonItems.RemoveAll(x => string.Equals(x, path, StringComparison.OrdinalIgnoreCase));
+                    _settings.LessonHidden.RemoveAll(x => LessonTree.Covers(path, x));
                     if (SaveSettings()) await ScanLessonsAsync();
                 });
             return m.Items.Count > 0 ? m : null;
@@ -1341,6 +1350,8 @@ namespace SamDoguham
                 var missing = new List<string>();
                 var files = await Task.Run(() => LessonFiles.FindAll(items, missing, run.Token), run.Token);
                 if (run.IsCancellationRequested || IsDisposed) return;
+                var hidden = _settings.LessonHidden;
+                files.RemoveAll(f => hidden.Any(h => LessonTree.Covers(h, f)));
                 _lessonFiles = files.Take(LessonFiles.Limit).ToList();
                 _lessonMissing = missing;
                 if (_lessonFiles.All(f => LessonFiles.KindOf(f) != _lessonKind)) _lessonKind = null;
@@ -1349,7 +1360,7 @@ namespace SamDoguham
                 _lessonInfo.Text = (files.Count == 0
                         ? "연결한 곳에서 수업 자료(HTML·PPT·PDF·한글 등)를 찾지 못했어요"
                         : $"자료 {_lessonFiles.Count:N0}개{(files.Count > _lessonFiles.Count ? "까지만 보여요" : "")}  ·  한 번 누르면 열려요")
-                    + (missing.Count > 0 ? $"  ·  {missing.Count}곳은 지금 찾을 수 없어요" : "") + "  ·  빼려면 연결한 폴더나 파일을 오른쪽 클릭";
+                    + (missing.Count > 0 ? $"  ·  {missing.Count}곳은 지금 찾을 수 없어요" : "") + "  ·  빼려면 폴더나 파일을 오른쪽 클릭";
             }
             catch (OperationCanceledException) { }
             catch (Exception)

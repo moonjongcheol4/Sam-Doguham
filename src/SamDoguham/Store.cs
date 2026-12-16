@@ -68,6 +68,7 @@ namespace SamDoguham
                 s.Order = s.Order ?? new List<string>();
                 s.Shortcuts = (s.Shortcuts ?? new List<Shortcut>()).Where(x => x != null && !string.IsNullOrWhiteSpace(x.Target)).ToList();
                 s.LessonItems = (s.LessonItems ?? new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+                s.LessonHidden = (s.LessonHidden ?? new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
                 if (!string.IsNullOrEmpty(s.LessonFolder)) LessonTree.Add(s.LessonItems, s.LessonFolder);
                 s.LessonFolder = "";
                 s.TabOf = s.TabOf ?? new Dictionary<string, string>();
