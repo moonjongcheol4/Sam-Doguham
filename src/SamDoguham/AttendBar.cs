@@ -85,7 +85,7 @@ namespace SamDoguham
             }
         }
 
-        private class Rows : ScrollableControl
+        internal class Rows : ScrollableControl
         {
             private readonly AttendBook _book;
             private List<Attend> _items = new List<Attend>();
@@ -146,21 +146,27 @@ namespace SamDoguham
         }
     }
 
-    /// <summary>출석 창. 앱은 폰에서 쓰므로 QR 하나를 띄운다. 폰 카메라로 찍으면 앱이 열리고 이 컴퓨터와도 이어진다.</summary>
+    /// <summary>
+    /// [출석]을 누르면 뜨는 창. 앱은 폰에서 쓴다.
+    /// 잇기 전에는 폰과 이 컴퓨터를 짝짓는 '잇기 QR'을, 이은 뒤에는 폰에서 온 오늘 출결을 보여 준다.
+    /// </summary>
     public class LinkDialog : Form
     {
         private readonly AttendBook _book;
-        private readonly SmoothLabel _say = new SmoothLabel();
+        private readonly SmoothLabel _head = new SmoothLabel { UseCompatibleTextRendering = true }, _say = new SmoothLabel { UseCompatibleTextRendering = true };
         private readonly PictureBox _qr = new PictureBox { SizeMode = PictureBoxSizeMode.CenterImage, BackColor = Color.White };
+        private readonly AttendBar.Rows _rows;
         private readonly Timer _look = new Timer { Interval = 3000 };
-        private readonly FlowLayoutPanel _row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-
-        public event Action JustMet, OpenRoster;
+        private readonly FlowLayoutPanel _row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
         private bool _was;
+        private int _ticks;
+
+        public event Action JustMet, OpenRoster, OpenHelp;
 
         public LinkDialog(AttendBook book)
         {
             _book = book;
+            _rows = new AttendBar.Rows(book);
             Text = "출석";
             Font = Theme.Body(10);
             BackColor = Theme.Back;
@@ -169,20 +175,19 @@ namespace SamDoguham
             MaximizeBox = MinimizeBox = ShowInTaskbar = false;
             TopMost = true;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(Px(460), Px(590));
             KeyPreview = true;
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); };
-            _say.SetBounds(Px(24), Px(18), Px(412), Px(112));
+            _head.Font = Theme.Body(14, true);
             _say.Font = Theme.Body(11);
-            _qr.SetBounds(Px(60), Px(138), Px(340), Px(340));
-            _row.Location = new Point(Px(22), Px(474));
-            Controls.AddRange(new Control[] { _say, _qr, _row });
+            Controls.AddRange(new Control[] { _head, _say, _qr, _rows, _row });
             if (!book.On) book.StartLink();
             _was = book.Met;
             Fill();
             book.Changed += Fill;
-            _look.Tick += async (s, e) => { if (!_book.Met) await _book.SyncAsync(); };
+            // 잇기를 기다릴 때는 3초마다, 이은 뒤에는 15초마다 우체통을 본다
+            _look.Tick += async (s, e) => { if (!_book.Met || _ticks++ % 5 == 0) await _book.SyncAsync(); };
             _look.Start();
+            if (book.Met) _ = book.SyncAsync();
             Disposed += (s, e) => { _look.Dispose(); book.Changed -= Fill; _qr.Image?.Dispose(); };
         }
 
@@ -191,41 +196,80 @@ namespace SamDoguham
         private void Fill()
         {
             if (IsDisposed || !_book.On) return;
+            SuspendLayout();
             while (_row.Controls.Count > 0) _row.Controls[0].Dispose();
-            _qr.Visible = !_book.Met;
-            ClientSize = new Size(Px(460), Px(_book.Met ? 236 : 590));
-            _row.Top = Px(_book.Met ? 176 : 530);
-            if (_book.Met)
+            bool met = _book.Met;
+            int n = met ? _book.Shown().Count : 0;
+            _qr.Visible = !met;
+            _rows.Visible = n > 0;
+            if (met)
             {
-                _say.Text = "폰과 이어져 있어요!\n\n출석은 폰 앱에서 적어요. [오늘 출결]에 적으면 메모장에 저절로 올라오고, 메모장에서 동그라미를 누르면 폰에도 나이스에 넣은 것으로 표시돼요.";
-                _say.Height = Px(150);
-                Add("닫기", true, Close);
-                Roster();
-                Add("다른 폰으로", false, () => { if (Sure("지금 폰과는 끊어지고 새 QR이 나와요. 바꿀까요?", "바꾸기")) { _was = false; _book.StartLink(); } });
+                _head.Text = n > 0 ? _book.Title() : "폰과 이어져 있어요";
+                _say.Text = n > 0
+                    ? "동그라미를 누르면 나이스에 넣은 것으로 표시되고, 폰에도 똑같이 표시돼요. 이름은 폰에만 있어서 여기에는 번호만 보여요."
+                    : "오늘 적은 출결이 아직 없어요. 폰의 [오늘 출결]에서 이름을 눌러 적으면 1분 안에 여기와 메모장에 번호로 올라와요.\n\n폰에 명렬을 아직 안 넣었다면 폰에 번호와 이름을 붙여넣으세요. 엑셀로 있으면 아래 [엑셀로 명렬 넣기]를 누르세요.";
             }
             else
             {
-                _say.Text = "출석은 폰에서 쓰는 앱이에요.\n폰 카메라로 아래 QR을 찍으면 앱이 열리고, 이 컴퓨터의 메모장과도 이어져요.\n(아이폰은 홈 화면에 넣은 앱의 설정 → [컴퓨터 메모장과 잇기]에서 찍어 주세요.)";
-                _say.Height = Px(112);
+                _head.Text = "폰과 이 컴퓨터 잇기";
+                _say.Text = "출석은 폰에서 적어요. 이 QR은 폰과 이 컴퓨터를 짝짓는 [잇기 QR]이에요. 처음 한 번만 찍으면 돼요.\n\n"
+                    + "1. 폰 카메라로 QR을 찍으면 앱이 열려요.\n2. 폰에서 [잇기]를 누르세요.\n3. 폰에 번호와 이름을 붙여넣으세요.\n\n"
+                    + "명렬은 이 QR로 넘어가지 않아요. 엑셀에 있는 명렬은 아래 [엑셀로 명렬 넣기]에서 나오는 [명렬 QR]을 따로 찍어요.\n\n"
+                    + "아이폰은 홈 화면에 넣은 앱을 열고 설정 → [컴퓨터 메모장과 잇기]에서 찍으세요.";
                 var old = _qr.Image;
-                _qr.Image = Picture(Mailbox.QrText(_book.Secret), _qr.Width);
+                _qr.Image = Picture(Mailbox.QrText(_book.Secret), Px(310));
                 old?.Dispose();
-                Add("닫기", true, Close);
-                Roster();
             }
-            if (_book.Met && !_was) { _was = true; BeginInvoke(new Action(() => JustMet?.Invoke())); }
-            if (_book.Met) Add("잇기 끊기", false, async () =>
-            {
-                if (!Sure("폰과 끊고 이 컴퓨터의 출결도 지울까요?\n폰에 있는 기록은 그대로 있어요.", "끊기")) return;
-                var done = _book.UnlinkAsync();
-                Close();
-                await done;
-            });
+            Add("닫기", true, Close);
+            Add("엑셀로 명렬 넣기", false, () => { TopMost = false; OpenRoster?.Invoke(); });
+            Add("사용법", false, () => { TopMost = false; OpenHelp?.Invoke(); });
+            if (met) Add("잇기 바꾸기", false, Change);
+            Arrange(met, n);
+            ResumeLayout();
+            if (met && !_was) { _was = true; if (IsHandleCreated) BeginInvoke(new Action(() => JustMet?.Invoke())); }
         }
 
-        private void Roster() => Add("엑셀로 명렬 넣기", false, () => OpenRoster?.Invoke());
+        /// <summary>그릴 때와 같은 방식으로 글의 높이를 잰다. 끝줄이 잘리지 않게 조금 넉넉히.</summary>
+        private static int Tall(Label l, int room)
+        {
+            using (var g = l.CreateGraphics())
+            {
+                g.TextRenderingHint = Theme.TextHint;
+                return (int)Math.Ceiling(g.MeasureString(l.Text, l.Font, room - 4).Height + l.Font.GetHeight(g) * .4f);
+            }
+        }
 
-        private bool Sure(string ask, string yes) { TopMost = false; bool ok = Dialogs.Ask(this, ask, yes, "취소") == 0; TopMost = true; return ok; }
+        /// <summary>글꼴마다 너비가 달라서, 글과 단추의 실제 크기를 재서 놓는다.</summary>
+        private void Arrange(bool met, int n)
+        {
+            int gap = Px(22), room = Px(met ? 420 : 400), left = met ? gap : gap + Px(310) + gap, width = left + room + gap;
+            _head.SetBounds(left, gap, room, Tall(_head, room));
+            int y = _head.Bottom + Px(8);
+            if (n > 0)
+            {
+                _rows.SetBounds(left, y, room, Math.Min(n, 10) * _rows.RowHeight + Px(4));
+                _rows.Build();
+                y = _rows.Bottom + Px(12);
+            }
+            _say.SetBounds(left, y, room, Tall(_say, room));
+            y = _say.Bottom;
+            if (!met) { _qr.SetBounds(gap, gap, Px(310), Px(310)); y = Math.Max(y, _qr.Bottom); }
+            int wide = width - 2 * gap + Px(4);
+            _row.MaximumSize = new Size(wide, 0);
+            _row.Location = new Point(gap - Px(4), y + Px(12));
+            ClientSize = new Size(width, _row.Top + _row.GetPreferredSize(new Size(wide, 0)).Height + Px(18));
+        }
+
+        /// <summary>폰을 바꾸거나 끊는다. 자주 쓰지 않으므로 한 번 더 들어와서 고른다.</summary>
+        private async void Change()
+        {
+            TopMost = false;
+            int pick = Dialogs.Ask(this, "폰을 바꿨으면 [다른 폰으로]를 누르고 새 QR을 찍으세요.\n지금 폰과는 끊어지고, 폰에 있는 명렬과 기록은 그대로 있어요.\n\n[잇기 끊기]를 누르면 이 컴퓨터에 온 출결도 지워요.", "취소", "다른 폰으로", "잇기 끊기");
+            if (IsDisposed) return;
+            TopMost = true;
+            if (pick == 1) { _was = false; _book.StartLink(); }
+            if (pick == 2) { var done = _book.UnlinkAsync(); Close(); await done; }
+        }
 
         private void Add(string text, bool main, Action run)
         {

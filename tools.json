@@ -6,7 +6,7 @@
     { "id": "neis", "name": "성적 분석", "title": "성적", "desc": "성적 분석", "tab": "work", "kind": "app", "repo": "NeisAnalyzer", "color": "#217346", "icon": "chart" },
       { "id": "pumui", "name": "공문 도우미", "title": "공문", "desc": "공문·품의 쓰기", "tab": "work", "kind": "app", "repo": "gongmun-doumi", "color": "#2C3E66", "icon": "T:공" },
     { "id": "hangul", "name": "한글 도우미", "title": "한글 서식", "desc": "한글 서식 정리", "tab": "work", "kind": "app", "repo": "hangul-doumi", "package": "zip", "color": "#2B63C4", "icon": "T:한" },
-    { "id": "attendance", "name": "체험학습 출석체크", "title": "출석", "desc": "폰으로 적는 출결", "tab": "homeroom", "kind": "web", "url": "https://moonjongcheol4.github.io/attendance/", "color": "#25795A", "icon": "check" },
+    { "id": "attendance", "name": "체험학습 출석체크", "title": "출석", "desc": "오늘 출결·체험학습", "tab": "homeroom", "kind": "web", "url": "https://moonjongcheol4.github.io/attendance/", "color": "#25795A", "icon": "check" },
     { "id": "odab", "name": "오답노트", "title": "오답노트", "desc": "틀린 문제 정리", "tab": "lesson", "kind": "web", "url": "https://moonjongcheol4.github.io/odab-note/", "color": "#7A5AA6", "icon": "notebook" },
     { "id": "science", "name": "나만의 과학실", "title": "과학실", "desc": "과학 시뮬레이션", "tab": "lesson", "kind": "web", "url": "", "color": "#B5781F", "icon": "flask" }
   ]

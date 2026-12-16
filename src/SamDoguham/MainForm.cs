@@ -936,7 +936,7 @@ namespace SamDoguham
         {
             if (t.Id == "timer" && t.Kind == "inside") { ShowTimer(); return; }
             if (t.Id == "pick" && t.Kind == "inside") { ShowPage(PickPage.Pick, t); return; }
-            if (t.Id == "attendance" && AttendBook.Ready) { ShowLink(); return; }   // 폰에서 쓰는 앱이라 여기서는 QR을 띄운다
+            if (t.Id == "attendance" && AttendBook.Ready) { ShowLink(); return; }   // 폰에서 쓰는 앱이라 여기서는 잇기 QR이나 오늘 출결을 띄운다
             if (t.Id == "seat" && t.Kind == "inside") { ShowPage(PickPage.Seat, t); return; }
             if (t.Kind == "soon") { Note($"'{t.Label()}'은(는) 아직 준비 중이에요."); return; }
             if (t.Kind == "web")
@@ -1530,6 +1530,7 @@ namespace SamDoguham
                 _linking.FormClosed += (s, e) => _linking = null;
                 _linking.JustMet += ShowMemo;
                 _linking.OpenRoster += () => OpenTarget(Mailbox.AppUrl + "roster.html");
+                _linking.OpenHelp += () => { var t = AllTools().Find(x => x.Id == "attendance"); if (t != null) HelpDialog.ShowFor(this, t); };
                 _linking.Show();
             }
             Front(_linking);
