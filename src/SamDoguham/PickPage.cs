@@ -1,0 +1,62 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace SamDoguham
+{
+    /// <summary>
+    /// 뽑기 놀이(tools-html/pick.html). exe 안에 넣어 둔 화면을 꺼내 엣지의 앱 창으로 띄운다.
+    /// 인터넷이 없어도 되고, 학생 이름은 이 컴퓨터 밖으로 나가지 않는다.
+    /// </summary>
+    public static class PickPage
+    {
+        private static readonly string FilePath = Path.Combine(Store.Root, "pick.html");
+
+        public static void Open()
+        {
+            string page = Build();
+            if (!File.Exists(FilePath) || File.ReadAllText(FilePath, Encoding.UTF8) != page)
+            {
+                Directory.CreateDirectory(Store.Root);
+                File.WriteAllText(FilePath, page, new UTF8Encoding(false));
+            }
+            string edge = FindEdge();
+            if (edge != null)
+            {
+                var room = Screen.FromPoint(Cursor.Position).WorkingArea;
+                int w = room.Width * 9 / 10, h = room.Height * 9 / 10;
+                try
+                {
+                    Process.Start(new ProcessStartInfo(edge, $"--app=\"{new Uri(FilePath).AbsoluteUri}\" --window-size={w},{h} --window-position={room.X + (room.Width - w) / 2},{room.Y + (room.Height - h) / 2}") { UseShellExecute = false })?.Dispose();
+                    return;
+                }
+                catch (Exception) { /* 엣지가 막혀 있으면 아래처럼 기본 브라우저로 */ }
+            }
+            Process.Start(new ProcessStartInfo(FilePath) { UseShellExecute = true })?.Dispose();
+        }
+
+        /// <summary>귀여운 글꼴(주아체)을 화면 파일 안에 끼워 넣는다.</summary>
+        internal static string Build()
+        {
+            using (var s = typeof(PickPage).Assembly.GetManifestResourceStream("SamDoguham.pick.html"))
+            using (var r = new StreamReader(s, Encoding.UTF8))
+                return r.ReadToEnd().Replace("@@JUA@@", "data:font/ttf;base64," + Convert.ToBase64String(AppFont.Read("Jua-Regular.ttf")));
+        }
+
+        private static string FindEdge()
+        {
+            foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
+                try
+                {
+                    using (var key = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe"))
+                        if (key?.GetValue(null) is string path && File.Exists(path.Trim('"'))) return path.Trim('"');
+                }
+                catch (Exception) { }
+            string usual = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\Edge\Application\msedge.exe");
+            return File.Exists(usual) ? usual : null;
+        }
+    }
+}

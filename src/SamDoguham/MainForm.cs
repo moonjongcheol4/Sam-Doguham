@@ -55,6 +55,12 @@ namespace SamDoguham
         private string _tab;     // 지금 보고 있는 탭 id
         private CancellationTokenSource _lessonScan;
 
+        // ── 떠 있는 창 ──
+        private readonly MemoBook _memos = MemoBook.Load();
+        private MemoForm _memo;
+        private TimerForm _timer;
+        private bool _leaving;   // 정말 끝내는 중 (메모 창이 떠 있어도 한결을 끈다)
+
         public MainForm()
         {
             Text = "한결 · " + Slogan;
@@ -63,7 +69,7 @@ namespace SamDoguham
             ForeColor = Theme.Text;
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(Px(940), Px(660));
-            MinimumSize = new Size(Px(640), Px(480));
+            MinimumSize = new Size(Px(780), Px(480));
             ShowWindowIcon();
             IconSet.Changed += OnIconsChanged;
             Disposed += (s, e) => IconSet.Changed -= OnIconsChanged;
@@ -80,12 +86,14 @@ namespace SamDoguham
             {
                 _ = SelfUpdate.CleanUpAsync();
                 Startup.FixPath();
+                if (_memos.Open) ShowMemo();
                 ShowBadges();
                 if (warning != null) Note(warning);
                 _ = ScanLessonsAsync();
                 ShowUpdateBar();
                 await RefreshAsync(force: false);
             };
+            FormClosed += (s, e) => { _leaving = true; _memo?.Close(); };   // 적던 메모까지 저장하고 끝낸다
             _auto.Tick += async (s, e) =>
             {
                 if (InTheMiddle()) { Again(1); return; }
@@ -99,6 +107,11 @@ namespace SamDoguham
                 {
                     e.Cancel = true;
                     Note("도구를 내려받는 중입니다. 끝난 뒤에 닫아 주세요.");
+                }
+                else if (!_leaving && e.CloseReason == CloseReason.UserClosing && _memo != null)
+                {
+                    e.Cancel = true;   // 메모 창은 계속 떠 있게, 큰 창만 숨긴다
+                    Hide();
                 }
             };
         }
@@ -317,13 +330,23 @@ namespace SamDoguham
             settings.Click += (s, e) => ShowSettings();
             var help = Theme.FlatButton("도움말");
             help.Click += (s, e) => ShowHelp();
+            var memo = Theme.FlatButton("메모");
+            memo.Click += (s, e) => ShowMemo();
+            var timer = Theme.FlatButton("타이머");
+            timer.Click += (s, e) => ShowTimer();
+            var pick = Theme.FlatButton("뽑기");
+            pick.Click += (s, e) => ShowPick();
+            _tips.SetToolTip(memo, "떠 있는 메모 창");
+            _tips.SetToolTip(timer, "수업 타이머");
+            _tips.SetToolTip(pick, "번호·이름·모둠 뽑기 놀이");
             // 빨간 숫자는 [새로 확인]의 오른쪽 위 모서리에 걸친다. 단추 줄 위쪽에 그만큼 자리를 둔다.
             int above = Px(6);
             buttons.Padding = Padding.Empty;
-            foreach (var b in new[] { _editButton, settings, help }) b.Margin = new Padding(b.Margin.Left, above, 0, 0);
+            foreach (var b in new[] { memo, timer, pick, _editButton, settings, help }) b.Margin = new Padding(b.Margin.Left, above, 0, 0);
             var refresh = new BadgedButton(_refreshButton, _badge, above, Px(8));
+            refresh.Margin = new Padding(refresh.Margin.Left + Px(14), refresh.Margin.Top, refresh.Margin.Right, refresh.Margin.Bottom);   // 수업·메모 단추와 사이 띄우기
             _badge.Click += (s, e) => UpdateMenu().Show(_badge, new Point(0, _badge.Height + Px(2)));
-            buttons.Controls.AddRange(new Control[] { refresh, _editButton, settings, help });
+            buttons.Controls.AddRange(new Control[] { memo, timer, pick, refresh, _editButton, settings, help });
             header.Controls.Add(buttons);
             // 이름 오른쪽에 작은 설명. 나중에 넣은 것이 왼쪽 끝에 붙으므로 설명을 먼저 넣는다.
             var slogan = new SmoothLabel { Text = Slogan, AutoSize = true, Font = Theme.Body(10.5f), ForeColor = Theme.SubText, Dock = DockStyle.Left, Padding = new Padding(Px(6), Px(13), 0, 0) };
@@ -1163,7 +1186,7 @@ namespace SamDoguham
                 _refreshButton.Enabled = _updateButton.Enabled = true;
             }
 
-            if (problem == null) { Close(); return; } // 새 한결이 이어서 켜진다
+            if (problem == null) { _leaving = true; Close(); return; } // 새 한결이 이어서 켜진다
 
             _status.Text = "한결 업데이트를 마치지 못했습니다.";
             if (Dialogs.Ask(this, problem + "\n\n배포 페이지에서 직접 받을 수도 있어요.", "확인", "배포 페이지 열기") == 1)
@@ -1449,6 +1472,55 @@ namespace SamDoguham
             }
         }
 
+        // ════════════════════════════════════════════════════════
+        //  메모 · 타이머 · 뽑기
+        // ════════════════════════════════════════════════════════
+
+        private void ShowMemo()
+        {
+            if (_memo == null)
+            {
+                _memo = new MemoForm(_memos, ShowMain, ShowTimer, ShowPick) { Icon = Icon };
+                _memo.FormClosed += (s, e) =>
+                {
+                    _memo = null;
+                    if (_leaving || e.CloseReason != CloseReason.UserClosing) return;
+                    if (Visible) { _memos.Open = false; _memos.Save(); }
+                    else { _leaving = true; Close(); }   // 마지막 창이었으면 한결도 끈다. 메모 창은 다음에 켤 때 다시 뜬다
+                };
+                _memos.Open = true;
+                _memo.Show();
+            }
+            Front(_memo);
+        }
+
+        private void ShowTimer()
+        {
+            if (_timer == null)
+            {
+                _timer = new TimerForm { Icon = Icon };
+                _timer.FormClosed += (s, e) => _timer = null;
+                _timer.Show();
+            }
+            Front(_timer);
+        }
+
+        private void ShowPick()
+        {
+            try { PickPage.Open(); }
+            catch (Exception) { Note("뽑기 화면을 열지 못했어요. 백신이나 학교 PC의 실행 제한 때문일 수 있어요."); }
+        }
+
+        /// <summary>숨었거나 줄어든 한결 큰 창을 다시 앞으로</summary>
+        public void ShowMain() { if (!Visible) Show(); Front(this); }
+
+        private static void Front(Form f)
+        {
+            if (f.WindowState == FormWindowState.Minimized) f.WindowState = FormWindowState.Normal;
+            f.BringToFront();
+            f.Activate();
+        }
+
         private void ShowSettings()
         {
             bool restart;
@@ -1461,6 +1533,7 @@ namespace SamDoguham
             if (_installing) { Note("도구를 내려받는 중이라 지금은 다시 켤 수 없어요.\n글꼴은 다음에 한결을 켤 때 바뀌어요."); return; }
             try { SelfUpdate.Restart(); }
             catch (Exception) { Note("저절로 다시 켜지 못했어요. 한결을 껐다가 켜면 글꼴이 바뀌어요."); return; }
+            _leaving = true;
             Close();
         }
 
