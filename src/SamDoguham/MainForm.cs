@@ -838,7 +838,6 @@ namespace SamDoguham
             else if (t.Kind == "web" && Store.IsWeb(t.Url))
             {
                 m.Items.Add("열기", null, (s, e) => OpenTarget(t.Url));
-                if (t.Id == "attendance" && AttendBook.Ready) m.Items.Add("폰 출결과 잇기", null, (s, e) => ShowLink());
                 m.Items.Add("주소 복사", null, (s, e) => { try { Clipboard.SetText(t.Url); } catch (Exception) { } });
             }
             m.Items.Add(new ToolStripSeparator());
@@ -937,6 +936,7 @@ namespace SamDoguham
         {
             if (t.Id == "timer" && t.Kind == "inside") { ShowTimer(); return; }
             if (t.Id == "pick" && t.Kind == "inside") { ShowPage(PickPage.Pick, t); return; }
+            if (t.Id == "attendance" && AttendBook.Ready) { ShowLink(); return; }   // 폰에서 쓰는 앱이라 여기서는 QR을 띄운다
             if (t.Id == "seat" && t.Kind == "inside") { ShowPage(PickPage.Seat, t); return; }
             if (t.Kind == "soon") { Note($"'{t.Label()}'은(는) 아직 준비 중이에요."); return; }
             if (t.Kind == "web")
@@ -1520,7 +1520,7 @@ namespace SamDoguham
             Front(_memo);
         }
 
-        /// <summary>폰 출결과 잇는 창. 이어지면 메모장에 '오늘 출결' 칸이 생긴다.</summary>
+        /// <summary>폰 출결과 잇는 창. 이어지면 메모장에 '오늘 출결' 칸이 생긴다. [출석] 타일과 메모장의 ··· 메뉴에서 연다.</summary>
         private void ShowLink()
         {
             if (_linking == null)
@@ -1528,7 +1528,8 @@ namespace SamDoguham
                 try { _linking = new LinkDialog(_attend) { Icon = Icon }; }
                 catch (Exception) { Note("열쇠를 저장하지 못해서 폰과 이을 수 없어요. 디스크가 꽉 찼는지 봐 주세요."); return; }
                 _linking.FormClosed += (s, e) => _linking = null;
-                ShowMemo();
+                _linking.JustMet += ShowMemo;
+                _linking.OpenRoster += () => OpenTarget(Mailbox.AppUrl + "roster.html");
                 _linking.Show();
             }
             Front(_linking);

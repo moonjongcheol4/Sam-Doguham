@@ -42,10 +42,10 @@ namespace SamDoguham
         public void Renew()
         {
             if (IsDisposed) return;
-            Visible = _book.On;
+            Visible = _book.Met;
             int n = _book.Shown().Count;
             if (n == 0) Opened = false;
-            _head.Text = _book.Met ? _book.Title() : "폰을 기다리고 있어요";
+            _head.Text = _book.Title();
             _rows.Visible = Opened;
             _rows.Build();
             Height = _head.Height + Padding.Vertical + (Opened ? Math.Min(n, 6) * _rows.RowHeight + Px(4) : 0);
@@ -146,7 +146,7 @@ namespace SamDoguham
         }
     }
 
-    /// <summary>폰 출결과 잇는 창. QR을 띄워 두고, 폰이 찍으면 저절로 알아챈다.</summary>
+    /// <summary>출석 창. 앱은 폰에서 쓰므로 QR 하나를 띄운다. 폰 카메라로 찍으면 앱이 열리고 이 컴퓨터와도 이어진다.</summary>
     public class LinkDialog : Form
     {
         private readonly AttendBook _book;
@@ -155,10 +155,13 @@ namespace SamDoguham
         private readonly Timer _look = new Timer { Interval = 3000 };
         private readonly FlowLayoutPanel _row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
 
+        public event Action JustMet, OpenRoster;
+        private bool _was;
+
         public LinkDialog(AttendBook book)
         {
             _book = book;
-            Text = "폰 출결과 잇기";
+            Text = "출석";
             Font = Theme.Body(10);
             BackColor = Theme.Back;
             ForeColor = Theme.Text;
@@ -166,15 +169,16 @@ namespace SamDoguham
             MaximizeBox = MinimizeBox = ShowInTaskbar = false;
             TopMost = true;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(Px(400), Px(540));
+            ClientSize = new Size(Px(460), Px(590));
             KeyPreview = true;
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); };
-            _say.SetBounds(Px(24), Px(18), Px(352), Px(112));
+            _say.SetBounds(Px(24), Px(18), Px(412), Px(112));
             _say.Font = Theme.Body(11);
-            _qr.SetBounds(Px(50), Px(138), Px(300), Px(300));
+            _qr.SetBounds(Px(60), Px(138), Px(340), Px(340));
             _row.Location = new Point(Px(22), Px(474));
             Controls.AddRange(new Control[] { _say, _qr, _row });
             if (!book.On) book.StartLink();
+            _was = book.Met;
             Fill();
             book.Changed += Fill;
             _look.Tick += async (s, e) => { if (!_book.Met) await _book.SyncAsync(); };
@@ -189,25 +193,28 @@ namespace SamDoguham
             if (IsDisposed || !_book.On) return;
             while (_row.Controls.Count > 0) _row.Controls[0].Dispose();
             _qr.Visible = !_book.Met;
-            ClientSize = new Size(Px(400), Px(_book.Met ? 250 : 540));
-            _row.Top = Px(_book.Met ? 188 : 474);
+            ClientSize = new Size(Px(460), Px(_book.Met ? 236 : 590));
+            _row.Top = Px(_book.Met ? 176 : 530);
             if (_book.Met)
             {
-                _say.Text = "폰과 이어져 있어요!\n\n폰의 [오늘 출결]에 적으면 메모장에 저절로 올라와요. 메모장에서 동그라미를 누르면 폰에도 나이스에 넣은 것으로 표시돼요.";
-                _say.Height = Px(160);
+                _say.Text = "폰과 이어져 있어요!\n\n출석은 폰 앱에서 적어요. [오늘 출결]에 적으면 메모장에 저절로 올라오고, 메모장에서 동그라미를 누르면 폰에도 나이스에 넣은 것으로 표시돼요.";
+                _say.Height = Px(150);
                 Add("닫기", true, Close);
-                Add("다른 폰으로 바꾸기", false, () => { if (Sure("지금 폰과는 끊어지고 새 QR이 나와요. 바꿀까요?", "바꾸기")) _book.StartLink(); });
+                Roster();
+                Add("다른 폰으로", false, () => { if (Sure("지금 폰과는 끊어지고 새 QR이 나와요. 바꿀까요?", "바꾸기")) { _was = false; _book.StartLink(); } });
             }
             else
             {
-                _say.Text = "1. 폰에서 출석 앱의 [오늘 출결]을 여세요.\n2. 오른쪽 위 [설정] → [컴퓨터 한결과 잇기]에서\n    [QR 찍기]를 누르고 아래 QR을 찍으세요.";
+                _say.Text = "출석은 폰에서 쓰는 앱이에요.\n폰 카메라로 아래 QR을 찍으면 앱이 열리고, 이 컴퓨터의 메모장과도 이어져요.\n(아이폰은 홈 화면에 넣은 앱의 설정 → [컴퓨터 메모장과 잇기]에서 찍어 주세요.)";
                 _say.Height = Px(112);
                 var old = _qr.Image;
                 _qr.Image = Picture(Mailbox.QrText(_book.Secret), _qr.Width);
                 old?.Dispose();
                 Add("닫기", true, Close);
+                Roster();
             }
-            Add("잇기 끊기", false, async () =>
+            if (_book.Met && !_was) { _was = true; BeginInvoke(new Action(() => JustMet?.Invoke())); }
+            if (_book.Met) Add("잇기 끊기", false, async () =>
             {
                 if (!Sure("폰과 끊고 이 컴퓨터의 출결도 지울까요?\n폰에 있는 기록은 그대로 있어요.", "끊기")) return;
                 var done = _book.UnlinkAsync();
@@ -215,6 +222,8 @@ namespace SamDoguham
                 await done;
             });
         }
+
+        private void Roster() => Add("엑셀로 명렬 넣기", false, () => OpenRoster?.Invoke());
 
         private bool Sure(string ask, string yes) { TopMost = false; bool ok = Dialogs.Ask(this, ask, yes, "취소") == 0; TopMost = true; return ok; }
 

@@ -43,7 +43,9 @@ namespace SamDoguham
             return To64(k);
         }
 
-        public static string QrText(string secret) => "HGL1." + secret + "." + Host;
+        /// <summary>폰 카메라로 찍으면 출석 앱이 열리면서 이 컴퓨터와 이어진다. # 뒤는 인터넷으로 보내지지 않고 폰 안에서만 읽힌다.</summary>
+        public static string QrText(string secret) => AppUrl + "#HGL1." + secret + "." + Host;
+        public const string AppUrl = "https://moonjongcheol4.github.io/attendance/";
 
         // ── 주고받기 ───────────────────────────────────────────
 

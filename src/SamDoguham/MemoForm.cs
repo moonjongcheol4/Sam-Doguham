@@ -223,7 +223,7 @@ namespace SamDoguham
             var m = Theme.NewMenu();
             m.Items.Add((_book.OnTop ? "✓ " : "") + "항상 맨 위에 두기", null, (s, e) => { _book.OnTop = TopMost = !_book.OnTop; Keep(); });
             m.Items.Add("방금 지운 메모 되살리기", null, (s, e) => _list.Undo()).Enabled = _list.CanUndo;
-            if (AttendBook.Ready) m.Items.Add("폰 출결과 잇기", null, (s, e) => _link());
+            if (AttendBook.Ready) m.Items.Add("출석 앱과 잇기", null, (s, e) => _link());
             m.Items.Add(new ToolStripSeparator());
             var slide = new ClearBar(_book.Clear) { Size = new Size(Px(230), Px(52)) };
             slide.Slid += v => { _book.Clear = v; Opacity = v / 100.0; _later.Stop(); _later.Start(); };
