@@ -152,6 +152,7 @@ namespace SamDoguham
             if (string.IsNullOrWhiteSpace(t.Name) || t.Name.Length > 40) return "이름을 확인해 주세요";
             if (t.Title != null && t.Title.Length > 40) return "이름을 확인해 주세요";
             if (string.IsNullOrWhiteSpace(t.Tab)) t.Tab = "work"; // 처음 넣을 탭 (사용자가 옮길 수 있음)
+            if (t.Id == "attendance" && t.Tab == "work") t.Tab = "homeroom"; // 예전 목록에는 업무 도구로 적혀 있다 (1.2.0에서 담임 도구로 옮김)
             if (t.Kind != "app" && t.Kind != "web" && t.Kind != "soon") return "kind는 app, web, soon 중 하나";
             if (!IsColor(t.Color)) t.Color = "#5B6770";
             if (t.Kind == "app" && (string.IsNullOrEmpty(t.Repo) || !Regex.IsMatch(t.Repo, @"^[A-Za-z0-9._-]{1,100}$"))) return "repo(저장소 이름)를 확인해 주세요";

@@ -22,7 +22,7 @@ namespace SamDoguham
         public string Name { get; set; }      // 예전 이름 (1.0.7 이하에서 보이는 이름)
         public string Title { get; set; }     // 화면에 보이는 이름 (1.1.0부터, 비우면 Name)
         public string Desc { get; set; }      // 하는 일 (타일의 이름 아래 작은 글씨)
-        public string Tab { get; set; }       // "work"(업무 도구) 또는 "lesson"(수업 도구)
+        public string Tab { get; set; }       // "work"(업무 도구), "lesson"(수업 도구), "homeroom"(담임 도구, 1.2.0부터)
         public string Kind { get; set; }      // "app"(설치형), "web"(웹), "soon"(준비 중)
         public string Repo { get; set; }      // GitHub 저장소 이름 (app일 때)
         public string Asset { get; set; }     // 배포 파일 이름을 꼭 집어야 할 때만 (보통 비워 둠)
@@ -47,6 +47,7 @@ namespace SamDoguham
         public List<string> LessonHidden { get; set; } = new List<string>(); // 연결한 폴더 안에서 화면에만 안 보이게 뺀 것
         public Dictionary<string, string> TabOf { get; set; } = new Dictionary<string, string>();  // 내가 옮긴 탭 (도구 id → 탭 id)
         public List<TabDef> Tabs { get; set; } = new List<TabDef>();       // 내 탭 목록 (순서·이름)
+        public bool HomeroomTab { get; set; }                              // "담임 도구" 탭을 한 번 만들어 줬는지 (지우면 다시 안 만든다)
         public string LessonTab { get; set; } = "lesson";                   // "내 수업 자료"를 보여 줄 탭
         public Dictionary<string, string> NameOf { get; set; } = new Dictionary<string, string>(); // 내가 바꾼 이름 (id → 이름)
         public School School { get; set; }                                 // 우리 학교 (안 골랐으면 null)

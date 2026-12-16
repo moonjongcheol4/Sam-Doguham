@@ -8,16 +8,17 @@ using Microsoft.Win32;
 namespace SamDoguham
 {
     /// <summary>
-    /// 뽑기 놀이(tools-html/pick.html). exe 안에 넣어 둔 화면을 꺼내 엣지의 앱 창으로 띄운다.
+    /// 한결 안에 든 화면: 뽑기(tools-html/pick.html)와 자리 바꾸기(seat.html).
+    /// exe 안에 넣어 둔 화면을 꺼내 엣지의 앱 창으로 띄운다.
     /// 인터넷이 없어도 되고, 학생 이름은 이 컴퓨터 밖으로 나가지 않는다.
     /// </summary>
     public static class PickPage
     {
-        private static readonly string FilePath = Path.Combine(Store.Root, "pick.html");
+        public const string Pick = "pick.html", Seat = "seat.html";
 
-        public static void Open()
+        public static void Open(string name)
         {
-            string page = Build();
+            string FilePath = Path.Combine(Store.Root, name), page = Build(name);
             if (!File.Exists(FilePath) || File.ReadAllText(FilePath, Encoding.UTF8) != page)
             {
                 Directory.CreateDirectory(Store.Root);
@@ -39,9 +40,9 @@ namespace SamDoguham
         }
 
         /// <summary>귀여운 글꼴(주아체)을 화면 파일 안에 끼워 넣는다.</summary>
-        internal static string Build()
+        internal static string Build(string name)
         {
-            using (var s = typeof(PickPage).Assembly.GetManifestResourceStream("SamDoguham.pick.html"))
+            using (var s = typeof(PickPage).Assembly.GetManifestResourceStream("SamDoguham." + name))
             using (var r = new StreamReader(s, Encoding.UTF8))
                 return r.ReadToEnd().Replace("@@JUA@@", "data:font/ttf;base64," + Convert.ToBase64String(AppFont.Read("Jua-Regular.ttf")));
         }

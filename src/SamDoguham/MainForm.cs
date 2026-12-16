@@ -161,13 +161,20 @@ namespace SamDoguham
         //  탭 목록 (이름·순서·추가·삭제를 사용자가 마음대로)
         // ════════════════════════════════════════════════════════
 
-        /// <summary>처음 켰을 때 기본 탭 세 개를 만든다.</summary>
+        /// <summary>처음 켰을 때 기본 탭을 만든다. 예전부터 쓰던 사람에게는 '담임 도구' 탭을 한 번만 끼워 준다.</summary>
         private void EnsureTabs()
         {
-            if (_settings.Tabs.Count > 0) return;
-            _settings.Tabs.Add(new TabDef { Id = "work", Name = "업무 도구" });
-            _settings.Tabs.Add(new TabDef { Id = "lesson", Name = "수업 도구" });
-            _settings.Tabs.Add(new TabDef { Id = "mine", Name = "내 목록" });
+            if (_settings.Tabs.Count == 0)
+            {
+                _settings.Tabs.Add(new TabDef { Id = "work", Name = "업무 도구" });
+                _settings.Tabs.Add(new TabDef { Id = "lesson", Name = "수업 도구" });
+                _settings.Tabs.Add(new TabDef { Id = "mine", Name = "내 목록" });
+            }
+            if (_settings.HomeroomTab) return;
+            _settings.HomeroomTab = true;
+            if (HasTab("homeroom")) return;
+            int at = _settings.Tabs.FindIndex(x => x.Id == "lesson");   // 수업 도구 바로 오른쪽
+            _settings.Tabs.Insert(at < 0 ? _settings.Tabs.Count : at + 1, new TabDef { Id = "homeroom", Name = "담임 도구" });
         }
 
         private bool HasTab(string id) => _settings.Tabs.Any(x => x.Id == id);
@@ -532,7 +539,8 @@ namespace SamDoguham
         private static readonly ToolSpec[] Inside =
         {
             new ToolSpec { Id = "timer", Name = "타이머", Desc = "수업 시간 재기", Tab = "lesson", Kind = "inside", Color = "#2F6FB5", Icon = "T:타" },
-            new ToolSpec { Id = "pick", Name = "뽑기", Desc = "번호·이름·모둠 뽑기", Tab = "lesson", Kind = "inside", Color = "#D8503F", Icon = "T:뽑" }
+            new ToolSpec { Id = "pick", Name = "뽑기", Desc = "번호·이름·모둠 뽑기", Tab = "lesson", Kind = "inside", Color = "#D8503F", Icon = "T:뽑" },
+            new ToolSpec { Id = "seat", Name = "자리 바꾸기", Desc = "짝·자리 랜덤 배치", Tab = "homeroom", Kind = "inside", Color = "#8A6A3B", Icon = "T:자" }
         };
 
         private List<ToolSpec> AllTools() => Inside.Concat(_catalog.Tools.Where(t => Inside.All(x => x.Id != t.Id))).ToList();
@@ -921,7 +929,8 @@ namespace SamDoguham
         private async Task ActivateToolAsync(ToolSpec t)
         {
             if (t.Id == "timer" && t.Kind == "inside") { ShowTimer(); return; }
-            if (t.Id == "pick" && t.Kind == "inside") { ShowPick(); return; }
+            if (t.Id == "pick" && t.Kind == "inside") { ShowPage(PickPage.Pick, t); return; }
+            if (t.Id == "seat" && t.Kind == "inside") { ShowPage(PickPage.Seat, t); return; }
             if (t.Kind == "soon") { Note($"'{t.Label()}'은(는) 아직 준비 중이에요."); return; }
             if (t.Kind == "web")
             {
@@ -1515,10 +1524,10 @@ namespace SamDoguham
             Front(_timer);
         }
 
-        private void ShowPick()
+        private void ShowPage(string page, ToolSpec t)
         {
-            try { PickPage.Open(); }
-            catch (Exception) { Note("뽑기 화면을 열지 못했어요. 백신이나 학교 PC의 실행 제한 때문일 수 있어요."); }
+            try { PickPage.Open(page); }
+            catch (Exception) { Note($"'{NameOf(t)}' 화면을 열지 못했어요. 백신이나 학교 PC의 실행 제한 때문일 수 있어요."); }
         }
 
         /// <summary>숨었거나 줄어든 한결 큰 창을 다시 앞으로</summary>
