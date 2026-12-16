@@ -97,8 +97,8 @@ textarea{width:100%;min-height:min(420px,56vh);padding:12px;border:2px solid #B6
  <div><div id="setWrap"><div class="front">칠판</div><div class="room" id="setRoom"></div></div><p class="tray"></p></div>
  <div class="side">
   <section><h2>조건이 지켜졌나요?</h2><p id="check"></p></section>
-  <section><div class="row"><button id="draw">미리 뽑아 보기</button><button class="undo">되돌리기</button></div><p class="note">학생과 보는 화면에서 [뽑기]를 누르면 새로 뽑혀요. 미리 뽑은 자리를 그대로 쓰려면 거기서 [뽑기]를 누르지 마세요.</p></section>
-  <section><h2>자리 고정</h2><p class="note">이름을 톡 누르면 자물쇠가 걸려서 다시 뽑아도 그 자리에 앉아요. 너무 가까운 학생은 여기에서만 빨갛게 보여요.</p></section>
+  <section><div class="row"><button id="draw">미리 섞어 보기</button><button class="undo">되돌리기</button></div><p class="note">학생과 보는 화면에서 [자리 섞기]를 누르면 새로 섞여요. 미리 섞은 자리를 그대로 쓰려면 거기서 [자리 섞기]를 누르지 마세요.</p></section>
+  <section><h2>자리 고정</h2><p class="note">이름을 톡 누르면 자물쇠가 걸려서 다시 섞어도 그 자리에 앉아요. 너무 가까운 학생은 여기에서만 빨갛게 보여요.</p></section>
  </div>
 </div>
 
@@ -124,16 +124,16 @@ textarea{width:100%;min-height:min(420px,56vh);padding:12px;border:2px solid #B6
 #show{display:flex;flex-direction:column;align-items:center;padding:12px 16px;gap:8px}#veil{display:grid;place-items:center;padding:16px;background:#25264A}
 #show h1{font-size:clamp(24px,3.2vw,44px)}#show .front{font-size:clamp(16px,1.7vw,26px);margin-bottom:8px}
 #show .top{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-#show button{border-color:transparent}#show .top button{padding:4px 12px}
-.acts{display:flex;gap:12px;align-items:center;justify-content:center;width:100%}.acts button{font-size:20px;padding:8px 18px;min-height:54px}.acts #sdraw{font-size:32px;padding:6px 56px;border-radius:22px;background:var(--hot)}
+#show .slot{pointer-events:none;z-index:0}#show .slot i{background:#ffffff3d}#show button{border-color:transparent}#show .top button{padding:4px 12px}
+.acts{display:flex;gap:12px;align-items:center;justify-content:center;width:100%}.acts button{font-size:20px;padding:8px 18px;min-height:54px}.acts #sdraw{font-size:32px;padding:6px 44px;border-radius:22px;background:var(--hot)}
 #showWrap{margin:auto}
-@media(max-width:600px){.acts{gap:8px}.acts button{font-size:17px;padding:6px 12px}.acts #sdraw{font-size:26px;padding:6px 30px}}
+@media(max-width:600px){.acts{gap:8px}.acts button{font-size:17px;padding:6px 12px}.acts #sdraw{font-size:24px;padding:6px 18px}}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:120;background:var(--ink);color:#fff;padding:10px 18px;border-radius:16px;max-width:92vw;width:max-content}
 </style>
 <div id="show" hidden><div class="top"><h1>우리 반 새 자리</h1><div class="row"><button class="flipb">교탁에서 보기</button><button id="full">전체 화면</button><button id="toPrep">준비하기</button></div></div>
 <div id="showWrap"><div class="front">칠판</div><div class="room" id="showRoom"></div></div>
 <p class="tray"></p>
-<div class="acts"><button class="undo">되돌리기</button><button class="main" id="sdraw">뽑기</button><button id="fix">이대로 결정</button></div></div>
+<div class="acts"><button class="undo">되돌리기</button><button class="main" id="sdraw">자리 섞기</button><button id="fix">이대로 결정</button></div></div>
 <style>
 #paper{display:none}#view{background:#fff;overflow:hidden;box-shadow:0 4px 14px #25264a40}#viewIn{transform-origin:0 0;width:297mm}
 .page{width:297mm;height:209mm;padding:10mm;display:flex;flex-direction:column;gap:4mm;background:#fff;color:#000;font-family:"맑은 고딕","Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-weight:700;overflow:hidden;line-height:1.3;text-align:center}
@@ -207,7 +207,7 @@ function render(){
  const v=viol(S.seat),f=frontBad(S.seat),seated=new Set(Object.keys(byStu(S.seat)).map(Number)),out=S.roster.filter(r=>!seated.has(r.id));
  $$('.tray').forEach(t=>t.textContent=out.length?`아직 자리가 없는 학생 ${out.length}명: ${out.map(r=>r.name).join(', ')}`:'');
  $('#check').innerHTML=(v.length?`<b style="color:#C2281C">정한 것보다 가까운 쌍: ${v.map(p=>esc(nm(p[0])+'–'+nm(p[1]))).join(', ')}</b>`:`떨어뜨리기 ${S.forb.length}쌍 모두 잘 떨어져 있어요.`)+'<br>'+(f.length?`앞 두 줄에 못 앉은 학생: ${f.map(i=>esc(nm(i))).join(', ')}`:`앞자리 ${S.front.length}명도 앞 두 줄에 있어요.`);
- const n=S.roster.length,m=S.desks.length;$('#count').textContent=`책상 ${m}개 · 학생 ${n}명`;$('#countNote').textContent=m<n?`책상이 ${n-m}개 모자라요.`:m>n?`${m-n}자리는 비어요. 뽑으면 뒤쪽이 비게 돼요.`:'딱 맞아요.';
+ const n=S.roster.length,m=S.desks.length;$('#count').textContent=`책상 ${m}개 · 학생 ${n}명`;$('#countNote').textContent=m<n?`책상이 ${n-m}개 모자라요.`:m>n?`${m-n}자리는 비어요. 섞으면 뒤쪽이 비게 돼요.`:'딱 맞아요.';
  $('#presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button data-p="${k}">${p[0]}</button>`).join('');
  $('#add').textContent=m<n?`모자란 책상 ${n-m}개 채우기`:'책상 1개 더 놓기';
  $('#block').setAttribute('aria-pressed',block);$('#avoid').setAttribute('aria-pressed',S.avoid);
@@ -221,15 +221,37 @@ function render(){
  $$('.undo').forEach(b=>b.disabled=!hist.length||rolling);$('#fix').disabled=$('#toPrep').disabled=rolling;$$('.flipb').forEach(b=>b.textContent=S.flip?'학생 쪽에서 보기':'교탁에서 보기');
  $('#sdraw').disabled=rolling;save()}
 function drawSeats(){snap();assign();render()}
-// 학생용 화면: 이름이 돌다가 뒤에서부터 하나씩 멈춤
-function roll(){if(rolling)return;if(!S.desks.length||!S.roster.length)return;
+// 자리 섞기 효과 세 가지. 새 자리는 먼저 정해 두고 보여 주는 방법만 다르다. 세 가지가 한 번씩 다 나온 다음에 다시 섞인다
+let bag=[],lastFx='';
+const nextFx=()=>{if(!bag.length){bag=shuf(Object.keys(FX));if(bag[0]==lastFx)bag.push(bag.shift())}return lastFx=bag.shift()};
+const seats=()=>$$('#showRoom .desk[data-d]:not(.empty)').map(e=>({e,d:S.desks.find(q=>q.i==e.dataset.d),b:e.querySelector('b'),n:e.querySelector('small'),h:e.querySelector('.head')}));
+const ends=a=>Promise.all(a.map(q=>q.finished.catch(()=>{})));
+const FX={
+ // 이름이 돌다가 뒤에서부터 하나씩 멈춤
+ spin(){const b=seats().sort((p,q)=>q.d.y-p.d.y||p.d.x-q.d.x),R=S.roster,t0=performance.now();let k0=0;b.forEach(x=>x.n.hidden=true);
+  return new Promise(ok=>{const iv=setInterval(()=>{const k=Math.min(b.length,Math.max(0,Math.floor((performance.now()-t0-1300)/110)));
+   for(;k0<k;k0++){const x=b[k0],id=S.seat[x.d.i];x.b.textContent=nm(id);x.n.hidden=false;x.h.style.setProperty('--c',col(id));x.e.animate([{transform:'translateY(-35%) scale(1.3)'},{transform:'none'}],{duration:320,easing:'ease-out'})}
+   for(let j=k0;j<b.length;j++){const q=R[Math.random()*R.length|0];b[j].b.textContent=q.name.slice(0,3);b[j].h.style.setProperty('--c',col(q.id))}
+   if(k0>=b.length){clearInterval(iv);setTimeout(ok,330)}},70)})},
+ // 다 같이 가운데로 우르르 모여 빙글빙글 돌다가 새 자리로 뛰어감
+ rush(old){const W=$('#showRoom').clientWidth,H=$('#showRoom').clientHeight,b=shuf(seats());slots();
+  return ends(b.map((x,k)=>{const w=x.e.offsetWidth,h=x.e.offsetHeight,X=x.e.offsetLeft,Y=x.e.offsetTop,o=old[S.seat[x.d.i]]||{x:W/2-w/2,y:H},a0=Math.random()*6.28,q=.25+.75*Math.sqrt(Math.random()),go=2500+k*90,T=go+620;
+   const at=(px,py,z,r)=>`translate(${px-X}px,${py-Y}px) scale(${z}) rotate(${r}deg)`,ring=t=>{const a=a0+t*2.4;return at(W/2-w/2+Math.cos(a)*W*.3*q,H/2-h/2+Math.sin(a)*H*.3*q,.92,Math.sin(a*2)*14)};
+   const f=[{transform:at(o.x,o.y,1,0),offset:0},{transform:at(o.x,o.y-h*.25,1.06,0),offset:180/T,easing:'ease-in-out'}];for(let t=700;t<go;t+=260)f.push({transform:ring(t/1000),offset:t/T});
+   f.push({transform:ring(go/1000),offset:go/T,easing:'cubic-bezier(.3,0,.3,1)'},{transform:at(X,Y-h*.3,1.25,0),offset:(go+430)/T,easing:'ease-in'},{transform:'none',offset:1});x.e.style.zIndex=5+k;return x.e.animate(f,{duration:T})}))},
+ // 있던 친구들이 하늘로 날아가고, 한 명씩 새 자리에 뚝 떨어짐
+ drop(old,ghost){const R=$('#showRoom'),top=R.getBoundingClientRect().top;slots();
+  const up=ghost.map((g,k)=>{R.append(g);return g.animate([{transform:'none'},{transform:'translateY(12%) scale(1.06,.9)',offset:.25},{transform:`translateY(${-top-g.offsetTop-g.offsetHeight*2}px) rotate(${Math.random()*50-25}deg)`}],{duration:620,delay:Math.random()*260,easing:'ease-in',fill:'both'})});
+  ends(up).then(()=>ghost.forEach(g=>g.remove()));
+  return ends(shuf(seats()).map((x,k)=>{const y=-top-x.e.offsetTop-x.e.offsetHeight*2;x.e.style.zIndex=5;return x.e.animate([{transform:`translateY(${y}px)`,easing:'cubic-bezier(.5,0,.9,.6)'},{transform:'translateY(6%) scale(1.14,.82)',offset:.52,easing:'ease-out'},{transform:'translateY(-30%) scale(.95,1.06)',offset:.7,easing:'ease-in'},{transform:'translateY(3%) scale(1.05,.94)',offset:.87,easing:'ease-out'},{transform:'none'}],{duration:760,delay:1050+k*105,fill:'backwards'})}))}
+};
+// 친구들이 움직이는 동안 바닥에 남는 빈 책상
+const slots=()=>{$('#showRoom').insertAdjacentHTML('afterbegin',$$('#showRoom .desk[data-d]').map(e=>`<div class="desk empty slot" style="left:${e.style.left};top:${e.style.top};width:${e.style.width};height:${e.style.height};font-size:${e.style.fontSize}"><i></i></div>`).join(''))};
+function roll(){if(rolling||!S.desks.length||!S.roster.length)return;
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return drawSeats();
- snap();assign();rolling=true;render();const b=$$('#showRoom .desk:not(.empty)').map(e=>[e,e.querySelector('b'),e.querySelector('small'),S.desks.find(d=>d.i==e.dataset.d),e.querySelector('.head')]).sort((p,q)=>q[3].y-p[3].y||p[3].x-q[3].x);
- const R=S.roster,t0=performance.now();let done=0;b.forEach(x=>x[2].hidden=true);
- const iv=setInterval(()=>{const t=performance.now()-t0,k=Math.min(b.length,Math.max(0,Math.floor((t-1300)/110)));
-  for(;done<k;done++){const[e,n,s,d]=b[done];n.textContent=nm(S.seat[d.i]);s.hidden=false;b[done][4].style.setProperty('--c',col(S.seat[d.i]));e.animate([{transform:'translateY(-35%) scale(1.3)'},{transform:'none'}],{duration:320,easing:'ease-out'})}
-  for(let j=done;j<b.length;j++){const q=R[Math.random()*R.length|0];b[j][1].textContent=q.name.slice(0,3);b[j][4].style.setProperty('--c',col(q.id))}
-  if(done>=b.length||$('#show').hidden){clearInterval(iv);rolling=false;render()}},70)}
+ const old={},ghost=[];for(const x of seats()){old[S.seat[x.d.i]]={x:x.e.offsetLeft,y:x.e.offsetTop};const g=x.e.cloneNode(true);g.removeAttribute('data-d');g.style.zIndex=4;ghost.push(g)}
+ snap();assign();rolling=true;render();const k=nextFx(),end=()=>{if(!rolling)return;clearTimeout(late);rolling=false;render()},late=setTimeout(end,15000);$('#showRoom').dataset.fx=k;
+ Promise.resolve().then(()=>FX[k](old,ghost)).then(end,end)}
 // 자리 끌어서 바꾸기
 function seatDrag(el,teacher){el.addEventListener('pointerdown',e=>{const k=e.target.closest('.desk');if(!k||rolling||e.button)return;
  const from=+k.dataset.d,sx=e.clientX,sy=e.clientY,r=k.getBoundingClientRect(),id=e.pointerId;let fly,to=null;
@@ -301,14 +323,14 @@ document.addEventListener('fullscreenchange',()=>$('#full').textContent=document
 $('#draw').onclick=drawSeats;$('#sdraw').onclick=roll;
 $$('.undo').forEach(b=>b.onclick=()=>{if(hist.length){Object.assign(S,JSON.parse(hist.pop()));render()}});
 $$('.flipb').forEach(b=>b.onclick=()=>{if(!rolling){S.flip=!S.flip;render()}});
-$('#fix').onclick=()=>{const p=[];for(const a of S.desks)for(const b of S.desks)if(a.i<b.i&&S.seat[a.i]&&S.seat[b.i]&&near(a,b))p.push([S.seat[a.i],S.seat[b.i]]);S.prev=p;render();say('이 자리로 결정했어요!'+(p.length?' 다음에 뽑을 때는 되도록 새 짝이 돼요.':''))};
+$('#fix').onclick=()=>{const p=[];for(const a of S.desks)for(const b of S.desks)if(a.i<b.i&&S.seat[a.i]&&S.seat[b.i]&&near(a,b))p.push([S.seat[a.i],S.seat[b.i]]);S.prev=p;render();say('이 자리로 결정했어요!'+(p.length?' 다음에 섞을 때는 되도록 새 짝이 돼요.':''))};
 $('#presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=S.roster.length,a=PRE[b.dataset.p][1](n);useDesks(a);if(a.length<n)say(`이 배치에는 ${a.length}명까지 들어가요. 책상을 더 놓아 주세요.`)};
 $('#block').onclick=()=>{block=!block;render()};
 $('#lsave').onclick=()=>{if(!S.desks.length)return say('저장할 책상이 없어요.');const name=$('#lname').value.trim()||'내 배치 '+(S.saved.length+1);S.saved=S.saved.filter(l=>l.name!=name);S.saved.push({name,d:S.desks.map(d=>[d.x,d.y])});$('#lname').value='';render();say(`'${name}' 배치를 저장했어요.`)};
 $('#saved').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ld)S.saved.splice(b.dataset.ld,1),render();else useDesks(mk(S.saved[b.dataset.l].d))};
 $('#names').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.n;sel=sel.includes(i)?sel.filter(q=>q!=i):[...sel,i];render()};
 $('#mk').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v=='f')S.front=[...new Set([...S.front,...sel])];else for(const a of sel)for(const c of sel)if(a<c){S.forb=S.forb.filter(p=>p[0]!=a||p[1]!=c);S.forb.push([a,c,+b.dataset.v])}
- sel=[];$('#who').value='';render();say('저장했어요. 다음에 뽑을 때부터 지켜져요.')};
+ sel=[];$('#who').value='';render();say('저장했어요. 다음에 섞을 때부터 지켜져요.')};
 $('#who').oninput=()=>{const q=$('#who').value.split(/[\s,·]+/).filter(Boolean);sel=[...new Set(q.flatMap(t=>{const m=/^\d+번?$/.test(t)?S.roster.filter(r=>r.id==parseInt(t)):S.roster.filter(r=>r.name==t);if(m.length)return m;const k=S.roster.filter(r=>r.name.includes(t));return t.length>1&&k.length==1?k:[]}).map(r=>r.id))];render()};
 $('#forbs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.f)S.forb.splice(b.dataset.f,1);else{const p=S.forb[b.dataset.lv];p[2]=((p[2]??1)+1)%3}render()};$('#fronts').onclick=e=>{const b=e.target.closest('button');if(b){S.front.splice(b.dataset.r,1);render()}};
 $('#avoid').onclick=()=>{S.avoid=!S.avoid;render()};
