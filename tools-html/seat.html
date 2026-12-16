@@ -20,9 +20,10 @@ h1,h2{margin:0;line-height:1.2}h2{font-size:21px}p{margin:0}
 </style></head><body><div class="cloud" style="left:-50px;top:46%"></div><div class="cloud" style="right:-40px;top:90px"></div><div class="cloud" style="left:38%;bottom:20px"></div>
 
 <style>
+#prep{min-height:100vh;background:#FFF1CF}
 header{max-width:1240px;margin:auto;padding:14px 16px 0;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
 header h1{font-size:32px}header p{font-size:15.5px}
-nav{display:grid;grid-template-columns:repeat(4,auto);gap:2px;background:#fff;border-radius:20px;padding:5px;flex:0 1 480px}
+nav{display:grid;grid-template-columns:repeat(4,auto);gap:2px;background:#fff;border-radius:20px;padding:5px;flex:1 0 100%}
 nav button{background:none;border:0;border-radius:15px;color:var(--sub);padding:6px 4px;font-size:17px}
 nav button[aria-selected=true]{background:var(--ink);color:#fff}
 main{max-width:1240px;margin:auto;padding:16px}
@@ -31,9 +32,10 @@ main{max-width:1240px;margin:auto;padding:16px}
 .side,.card{background:#fff;border-radius:26px;padding:18px 20px}
 .side{display:grid;gap:18px;align-content:start;align-self:start}.side section{display:grid;gap:8px}
 </style>
-<header><div><h1>자리 바꾸기</h1><p>이름과 조건은 이 컴퓨터에만 저장돼요.</p></div>
+<div id="prep" hidden>
+<header><div><h1>준비하기</h1><p>선생님만 보는 곳이에요. 이름과 조건은 이 컴퓨터에만 저장돼요.</p></div><button class="main" id="go">학생과 보는 화면으로</button>
 <nav role="tablist" id="nav">
-<button role="tab" data-t="seat">자리 뽑기</button><button role="tab" data-t="edit">책상 배치</button><button role="tab" data-t="rule">선생님 설정</button><button role="tab" data-t="list">명렬</button></nav></header>
+<button role="tab" data-t="list">1 명렬</button><button role="tab" data-t="edit">2 책상</button><button role="tab" data-t="rule">3 떨어뜨리기</button><button role="tab" data-t="check">4 확인</button></nav></header>
 
 <style>
 .room{position:relative;width:100%;container-type:inline-size;margin:auto;user-select:none;-webkit-user-select:none}
@@ -55,19 +57,9 @@ main{max-width:1240px;margin:auto;padding:16px}
 .fly{position:fixed;z-index:99;pointer-events:none;margin:0;filter:drop-shadow(0 10px 6px #25264a55)}
 .holes{background-color:#3FA5DD;border-radius:22px;background-image:radial-gradient(circle,#2479AD 0 17%,transparent 19%);cursor:crosshair}
 .ghost{position:absolute;border-radius:12px;background:#7BE89F;opacity:.8;z-index:3;pointer-events:none}.ghost.no{background:var(--hot)}
-#tray{margin-top:12px}#tray:not(:empty){background:#fff;border-radius:16px;padding:8px 14px;color:var(--ink)}
+.tray{margin:8px 0 0}.tray:not(:empty){background:#fff;border-radius:16px;padding:8px 14px}
 </style>
 <main>
-<div class="two" id="pSeat">
- <div><div id="seatWrap"><div class="front">칠판</div><div class="room" id="seatRoom"></div></div><p class="note" id="tray"></p></div>
- <div class="side">
-  <section><div class="row"><button class="main" id="draw">랜덤으로 뽑기</button><button id="open">학생용 화면</button></div>
-  <div class="row"><button class="undo">되돌리기</button><button class="flipb">교탁에서 보기</button></div></section>
-  <section><h2>손으로 옮기기</h2><p class="note">이름을 끌어서 다른 자리에 놓으면 서로 바뀌어요. 놓일 자리는 초록색으로 보여요.</p></section>
-  <section><h2>마음에 들면</h2><div class="row"><button id="fix">이 자리로 확정</button><button id="print">인쇄하기</button></div><p class="note" id="prevNote"></p></section>
- </div>
-</div>
-
 <div class="two" id="pEdit" hidden>
  <div><div class="front">칠판</div><div class="room holes" id="editRoom"></div></div>
  <div class="side">
@@ -89,13 +81,12 @@ main{max-width:1240px;margin:auto;padding:16px}
 .pr{display:flex;align-items:center;gap:6px;background:var(--soft);border-radius:16px;padding:6px 6px 6px 14px}.pr span{flex:1}.pr button{padding:4px 12px}.pr .x{border:0;background:none}
 textarea{width:100%;min-height:min(420px,56vh);padding:12px;border:2px solid #B6BAD8;border-radius:14px;background:#fff;line-height:1.6}
 </style>
-<div class="card" id="veil" hidden><h2 style="font-size:28px">선생님만 보는 화면이에요</h2><p style="margin:8px 0 16px">떨어뜨릴 학생과 앞자리 학생이 나와요. TV에 연결돼 있으면 TV를 끄고 열어 주세요.</p><button class="main" id="unveil">열기</button></div>
 <div class="two" id="pRule" hidden>
  <div style="display:grid;gap:18px;align-content:start"><div class="card"><h2>누구를 떨어뜨릴까요?</h2><p class="note" style="margin:4px 0 10px">이름이나 번호를 쓰거나, 아래에서 눌러서 고르세요.</p>
  <input id="who" aria-label="떨어뜨릴 학생 이름이나 번호" placeholder="예: 강도윤 이도현" autocomplete="off" class="in">
  <div class="names" id="names" style="margin-top:12px"></div>
  <div style="position:sticky;bottom:0;background:#fff;padding:12px 0 2px;display:grid;gap:8px"><p id="picked"></p><div class="row" id="mk"></div></div></div>
- <div class="card"><h2>지금 자리 확인</h2><p id="check" style="margin:4px 0 6px"></p><p class="note" style="margin-bottom:12px">너무 가까운 학생은 여기에서만 빨갛게 보여요. 이름을 톡 누르면 자물쇠가 걸려서 다시 뽑아도 그대로예요.</p><div class="sky"><div id="setWrap"><div class="front">칠판</div><div class="room" id="setRoom"></div></div></div></div></div>
+</div>
  <div class="side">
   <section><h2>떨어뜨리기</h2><p class="note">거리를 누르면 바뀌어요.</p><div id="forbs" style="display:grid;gap:8px"></div></section>
   <section><h2>앞 두 줄</h2><div class="row" id="fronts"></div></section>
@@ -103,22 +94,37 @@ textarea{width:100%;min-height:min(420px,56vh);padding:12px;border:2px solid #B6
  </div>
 </div>
 
+<div class="two" id="pCheck" hidden>
+ <div><div id="setWrap"><div class="front">칠판</div><div class="room" id="setRoom"></div></div><p class="tray"></p></div>
+ <div class="side">
+  <section><h2>조건이 지켜졌나요?</h2><p id="check"></p></section>
+  <section><div class="row"><button id="draw">미리 뽑아 보기</button><button class="undo">되돌리기</button></div><p class="note">학생과 보는 화면에서 [뽑기]를 누르면 새로 뽑혀요. 미리 뽑은 자리를 그대로 쓰려면 거기서 [뽑기]를 누르지 마세요.</p></section>
+  <section><h2>자리 고정</h2><p class="note">이름을 톡 누르면 자물쇠가 걸려서 다시 뽑아도 그 자리에 앉아요. 너무 가까운 학생은 여기에서만 빨갛게 보여요.</p></section>
+ </div>
+</div>
+
 <div class="two" id="pList" hidden>
  <div class="card"><h2>명렬 붙여넣기</h2><p class="note" style="margin:4px 0 12px">엑셀이나 한글 표에서 복사해서 붙여넣으세요. 출석 앱에 넣는 명단을 그대로 넣어도 번호와 이름만 골라 쓰고, 연락처는 저장하지 않아요.</p><textarea id="roster" aria-label="명렬" spellcheck="false"></textarea></div>
  <div class="side"><section><h2 id="rcount"></h2><div class="row"><button class="main" id="rsave">이 명렬 쓰기</button></div><p class="note">빠진 번호는 건너뛰어도 괜찮아요. 명렬에서 빠진 학생의 조건은 같이 지워져요.</p></section><section><h2>이름 없이 번호만</h2><div class="row"><span>1번부터</span><input id="lastn" type="number" min="1" max="60" value="30" aria-label="끝 번호" class="in" style="width:90px"><span>번까지</span><button id="numfill">채우기</button></div></section><section id="wipeBox"><h2>학년이 끝나면</h2><button id="wipe">이름과 조건 모두 지우기</button></section></div>
 </div>
-</main>
+</main></div>
+<div id="veil" hidden><div class="card"><h2 style="font-size:30px">선생님만 보는 화면이에요</h2><p style="margin:8px 0 18px">떨어뜨릴 학생이 나와요. TV에 연결돼 있으면 TV를 끄고 열어 주세요.</p><div class="row"><button class="main" id="unveil">열기</button><button id="back">돌아가기</button></div></div></div>
 
 <style>
-#show{position:fixed;inset:0;z-index:50;background:var(--sky);display:flex;flex-direction:column;align-items:center;padding:14px 16px;gap:10px;overflow:auto}
-#show h2{font-size:clamp(26px,3.4vw,46px)}#show .front{font-size:clamp(16px,1.7vw,26px)}
+#show,#veil{position:fixed;inset:0;z-index:50;background:var(--sky);overflow:auto}
+#show{display:flex;flex-direction:column;align-items:center;padding:12px 16px;gap:8px}#veil{display:grid;place-items:center;padding:16px;background:#25264A}
+#show h1{font-size:clamp(24px,3.2vw,44px)}#show .front{font-size:clamp(16px,1.7vw,26px);margin-bottom:8px}
 #show .top{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-#show .top button{border-color:transparent}#show .main{padding-inline:30px}
+#show button{border-color:transparent}#show .top button{padding:4px 12px}
+.acts{display:flex;gap:12px;align-items:center;justify-content:center;width:100%}.acts button{font-size:20px;padding:8px 18px;min-height:54px}.acts #sdraw{font-size:32px;padding:6px 56px;border-radius:22px;background:var(--hot)}
 #showWrap{margin:auto}
+@media(max-width:600px){.acts{gap:8px}.acts button{font-size:17px;padding:6px 12px}.acts #sdraw{font-size:26px;padding:6px 30px}}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:120;background:var(--ink);color:#fff;padding:10px 18px;border-radius:16px;max-width:92vw;width:max-content}
 </style>
-<div id="show" hidden><div class="top"><h2>우리 반 새 자리</h2><div class="row"><button class="main" id="sdraw">뽑기</button><button class="undo">되돌리기</button><button class="flipb">교탁에서 보기</button><button id="close">닫기</button></div></div>
-<div id="showWrap"><div class="front">칠판</div><div class="room" id="showRoom"></div></div></div>
+<div id="show" hidden><div class="top"><h1>우리 반 새 자리</h1><div class="row"><button class="flipb">교탁에서 보기</button><button id="print">인쇄</button><button id="full">전체 화면</button><button id="toPrep">준비하기</button></div></div>
+<div id="showWrap"><div class="front">칠판</div><div class="room" id="showRoom"></div></div>
+<p class="tray"></p>
+<div class="acts"><button class="undo">되돌리기</button><button class="main" id="sdraw">뽑기</button><button id="fix">이대로 결정</button></div></div>
 <style>
 #paper{display:none}
 @media print{@page{size:A4 landscape;margin:12mm}html,body{background:#fff!important;min-height:0}body>*:not(#paper){display:none!important}
@@ -135,7 +141,7 @@ const GW=18,GH=14,KEY='hangyeol-seat-v1';
 const PRE={pair:['짝끼리 3분단',n=>grid(n,[1,3,6,8,11,13].map(v=>v+1))],solo:['한 줄씩 5줄',n=>grid(n,[2,5,8,11,14])],u:['ㄷ자',uShape],four:['4명 모둠',fours],exam:['한 줄씩 6줄',n=>grid(n,[1,4,7,10,13,16])]};
 const SH={one:['책상 1개',[[0,0]]],two:['짝 2개',[[0,0],[2,0]]],four:['모둠 4개',[[0,0],[2,0],[0,2],[2,2]]],erase:['지우개',null]};
 const LV=['짝만 아니게','조금 멀리','아주 멀리'];
-let uid=1,tab='seat',veil=true,sel=[],brush='one',block=false,rolling=false,hist=[],tt;
+let uid=1,mode='show',tab='list',veil=false,sel=[],brush='one',block=false,rolling=false,hist=[],tt;
 function mk(a){return a.map(([x,y])=>({i:uid++,x,y}))}
 function grid(n,xs){const a=[];for(let y=0;a.length<n&&y+2<=GH;y+=2)for(const x of xs)if(a.length<n)a.push([x,y]);return mk(a)}
 function uShape(n){const a=[];const put=(x0,x1,yb)=>{for(let y=0;y<yb;y+=2){a.push([x0,y]);a.push([x1,y])}for(let x=x0;x<=x1;x+=2)a.push([x,yb])};
@@ -171,23 +177,23 @@ const LOCK='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7h10v8H3z" f
 function box(){if(!S.desks.length)return{x:0,y:0,w:GW,h:6};const X=S.desks.map(d=>d.x),Y=S.desks.map(d=>d.y),x=Math.min(...X),y=Math.min(...Y);return{x,y,w:Math.max(6,Math.max(...X)+2-x),h:Math.max(...Y)+2-y}}
 function paint(el,teacher,big){
  const b=box(),bad=new Set(teacher?viol(S.seat).flatMap(p=>p.slice(0,2)):[]);el.style.aspectRatio=b.w+'/'+b.h;
- if(el.id=='seatRoom')el.style.width=innerWidth>=880?`min(100%,calc((100dvh - 175px)*${b.w/b.h}))`:'';
- if(big)el.style.width=`min(calc(100vw - 32px),calc((100dvh - 170px)*${b.w/b.h}))`;
+ if(el.id=='setRoom')el.style.width=innerWidth>=880?`min(100%,calc((100dvh - 235px)*${b.w/b.h}))`:'';
+ if(big)el.style.width=`min(calc(100vw - 32px),calc((100dvh - 215px)*${b.w/b.h}))`;
  el.innerHTML=S.desks.map(d=>{const id=S.seat[d.i],n=id?nm(id):'';let x=d.x-b.x,y=d.y-b.y;if(S.flip){x=b.w-x-2;y=b.h-y-2}
   const f=200/b.w*(n.length>3?.8/n.length:.265);
   return`<div class="desk${id?'':' empty'}${bad.has(id)?' bad':''}" data-d="${d.i}" style="left:${x/b.w*100}%;top:${y/b.h*100}%;width:${200/b.w}%;height:${200/b.h}%;font-size:${f}cqw">${id?`<s class="head" style="--c:${col(id)};--t:-${id*1.7%5}s;--ex:${id%2?60:40}%"><u></u><u></u><small>${id}</small></s>`:''}<i><b>${esc(n)}</b>${teacher&&S.lock.includes(d.i)?LOCK:''}</i></div>`}).join('');
  el.parentNode.classList.toggle('flip',S.flip)}
-function paintEdit(){const el=$('#editRoom');el.style.aspectRatio=GW+'/'+GH;el.style.width=innerWidth>=880?`min(100%,calc((100dvh - 160px)*${GW/GH}))`:'';el.style.backgroundSize=100/GW+'% '+100/GH+'%';
+function paintEdit(){const el=$('#editRoom');el.style.aspectRatio=GW+'/'+GH;el.style.width=innerWidth>=880?`min(100%,calc((100dvh - 220px)*${GW/GH}))`:'';el.style.backgroundSize=100/GW+'% '+100/GH+'%';
  el.innerHTML=S.desks.map(d=>`<div class="desk" data-d="${d.i}" style="left:${d.x/GW*100}%;top:${d.y/GH*100}%;width:${200/GW}%;height:${200/GH}%"><i></i></div>`).join('')}
 const chips=(a,k,t)=>a.length?a.map((v,i)=>`<span class="chip">${esc(t(v))}<button data-${k}="${i}" aria-label="${esc(t(v))} 지우기">✕</button></span>`).join(''):'<span class="note">아직 없어요</span>';
 function render(){
  $$('#nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==tab));
- for(const[k,p]of[['seat','#pSeat'],['edit','#pEdit'],['rule','#pRule'],['list','#pList']])$(p).hidden=tab!=k||(k=='rule'&&veil);$('#veil').hidden=!(tab=='rule'&&veil);
- paint($('#seatRoom'));if(!$('#show').hidden)paint($('#showRoom'),false,true);if(tab=='rule'&&!veil)paint($('#setRoom'),true);else $('#setRoom').innerHTML='';paintEdit();
+ const prep=mode=='prep',shown=prep&&!veil;$('#show').hidden=prep;$('#veil').hidden=!(prep&&veil);$('#prep').hidden=!shown;
+ for(const[k,p]of[['edit','#pEdit'],['rule','#pRule'],['list','#pList'],['check','#pCheck']])$(p).hidden=tab!=k;
+ if(!prep)paint($('#showRoom'),false,true);if(shown&&tab=='check')paint($('#setRoom'),true);else $('#setRoom').innerHTML='';paintEdit();
  const v=viol(S.seat),f=frontBad(S.seat),seated=new Set(Object.keys(byStu(S.seat)).map(Number)),out=S.roster.filter(r=>!seated.has(r.id));
- $('#tray').textContent=out.length?`아직 자리가 없는 학생 ${out.length}명: ${out.map(r=>r.name).join(', ')}`:'';
+ $$('.tray').forEach(t=>t.textContent=out.length?`아직 자리가 없는 학생 ${out.length}명: ${out.map(r=>r.name).join(', ')}`:'');
  $('#check').innerHTML=(v.length?`<b style="color:#C2281C">정한 것보다 가까운 쌍: ${v.map(p=>esc(nm(p[0])+'–'+nm(p[1]))).join(', ')}</b>`:`떨어뜨리기 ${S.forb.length}쌍 모두 잘 떨어져 있어요.`)+'<br>'+(f.length?`앞 두 줄에 못 앉은 학생: ${f.map(i=>esc(nm(i))).join(', ')}`:`앞자리 ${S.front.length}명도 앞 두 줄에 있어요.`);
- $('#prevNote').textContent=S.prev.length?`확정해 둔 짝 ${S.prev.length}쌍은 다음에 뽑을 때 되도록 피해요.`:'확정하면 짝을 기억했다가 다음에 뽑을 때 되도록 피해요.';
  const n=S.roster.length,m=S.desks.length;$('#count').textContent=`책상 ${m}개 · 학생 ${n}명`;$('#countNote').textContent=m<n?`책상이 ${n-m}개 모자라요.`:m>n?`${m-n}자리는 비어요. 뽑으면 뒤쪽이 비게 돼요.`:'딱 맞아요.';
  $('#presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button data-p="${k}">${p[0]}</button>`).join('');
  $('#brush').innerHTML=Object.entries(SH).map(([k,p])=>`<button data-b="${k}" aria-pressed="${brush==k}" style="touch-action:none">${p[0]}</button>`).join('');
@@ -199,7 +205,7 @@ function render(){
  $('#forbs').innerHTML=S.forb.map((p,i)=>`<div class="pr"><span>${esc(nm(p[0]))} · ${esc(nm(p[1]))}</span><button data-lv="${i}" aria-label="거리 바꾸기, 지금 ${LV[p[2]??1]}">${LV[p[2]??1]}</button><button class="x" data-f="${i}" aria-label="지우기">✕</button></div>`).join('')||'<span class="note">아직 없어요</span>';
  $('#fronts').innerHTML=chips(S.front,'r',nm);
  $('#wipeBox').hidden=!S.roster.length;
- $$('.undo').forEach(b=>b.disabled=!hist.length||rolling);$$('.flipb').forEach(b=>b.textContent=S.flip?'학생 쪽에서 보기':'교탁에서 보기');
+ $$('.undo').forEach(b=>b.disabled=!hist.length||rolling);$('#fix').disabled=$('#toPrep').disabled=$('#print').disabled=rolling;$$('.flipb').forEach(b=>b.textContent=S.flip?'학생 쪽에서 보기':'교탁에서 보기');
  $('#sdraw').disabled=rolling;save()}
 function drawSeats(){snap();assign();render()}
 // 학생용 화면: 이름이 돌다가 뒤에서부터 하나씩 멈춤
@@ -253,21 +259,24 @@ $('#editRoom').addEventListener('click',e=>{if(e.target.id!='editRoom'||brush=='
  if(!best)return say('여기는 좁아서 안 들어가요.');snap();S.desks.push(...mk(sh.map(s=>[best[0]+s[0],best[1]+s[1]])));render()});
 $('#brush').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||e.button||b.dataset.b=='erase')return;const k=b.dataset.b;deskDrag(e,SH[k][1],[],0,0,[],()=>{brush=k})});
 $('#brush').addEventListener('click',e=>{const b=e.target.closest('button');if(b){brush=b.dataset.b;render()}});
-seatDrag($('#seatRoom'),false);seatDrag($('#setRoom'),true);seatDrag($('#showRoom'),false);
+seatDrag($('#setRoom'),true);seatDrag($('#showRoom'),false);
 $('#print').onclick=()=>{const d=new Date,b=box();$('#ptitle').textContent=`우리 반 자리 (${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.)`;paint($('#paperRoom'));$('#paperRoom').style.width=`min(100%,${148*b.w/b.h}mm)`;window.print()};
 const useDesks=a=>{snap();S.desks=a;S.seat={};S.lock=[];assign();render()};
 const readRoster=()=>{const out=[],ids=new Set();let nx=1;for(const l of $('#roster').value.split(/\n/)){const t=l.trim();if(!t||/이름|성명/.test(t))continue;
  const c=(/[\t,]/.test(t)?t.split(/[\t,]/):t.split(/\s+/)).map(x=>x.trim()).filter(Boolean),k=c.findIndex(x=>!/^[\d\s.)번-]+$/.test(x));if(k<0){let id=parseInt(c.length==1?c[0]:c.find(x=>/번$/.test(x))||c[0]);if(id>0&&id<1000&&!ids.has(id)){ids.add(id);nx=id+1;out.push({id,name:id+'번'})}continue}
  const m=c[k].match(/^(\d{1,3})\s*[.)번]?\s*(.+)$/);let id=m?+m[1]:k?parseInt(c[k-1]):nx;const name=m?m[2]:c[k];if(!id||id>999)id=nx;while(ids.has(id))id++;ids.add(id);nx=id+1;out.push({id,name:name.slice(0,10)})}return out};
 const fillRoster=()=>{$('#roster').value=S.roster.map(r=>r.id+'\t'+r.name).join('\n');rc()},rc=()=>$('#rcount').textContent=`학생 ${readRoster().length}명`;
-$('#nav').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;if(!S.roster.length&&tab!='list'&&tab!='edit'){tab='list';say('명렬부터 넣어 주세요.')}veil=true;sel=[];$('#who').value='';$('#toast').hidden=true;scrollTo(0,0);if(tab=='list')fillRoster();render()}};
+const quiet=()=>{sel=[];$('#who').value='';$('#toast').hidden=true;scrollTo(0,0);if(tab=='list')fillRoster();render()};
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;const no=!S.roster.length&&(tab=='rule'||tab=='check');if(no)tab='list';quiet();if(no)say('명렬부터 넣어 주세요.')};
+$('#toPrep').onclick=()=>{if(rolling)return;mode='prep';veil=true;tab=S.roster.length?'rule':'list';quiet()};
+$('#go').onclick=()=>{if(!S.roster.length){tab='list';quiet();return say('명렬부터 넣어 주세요.')}mode='show';quiet()};
+$('#unveil').onclick=()=>{veil=false;quiet()};$('#back').onclick=()=>{mode='show';quiet()};
+$('#full').onclick=()=>{document.fullscreenElement?document.exitFullscreen().catch(()=>{}):document.documentElement.requestFullscreen?.().catch(()=>{})};
+document.addEventListener('fullscreenchange',()=>$('#full').textContent=document.fullscreenElement?'전체 화면 끄기':'전체 화면');
 $('#draw').onclick=drawSeats;$('#sdraw').onclick=roll;
 $$('.undo').forEach(b=>b.onclick=()=>{if(hist.length){Object.assign(S,JSON.parse(hist.pop()));render()}});
 $$('.flipb').forEach(b=>b.onclick=()=>{if(!rolling){S.flip=!S.flip;render()}});
-$('#open').onclick=()=>{$('#show').hidden=false;document.body.style.overflow='hidden';render();try{$('#show').requestFullscreen?.().catch(()=>{})}catch(e){}};
-const shut=()=>{$('#show').hidden=true;document.body.style.overflow='';if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});render()};
-$('#close').onclick=shut;addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('#show').hidden)shut()});
-$('#fix').onclick=()=>{const p=[];for(const a of S.desks)for(const b of S.desks)if(a.i<b.i&&S.seat[a.i]&&S.seat[b.i]&&near(a,b))p.push([S.seat[a.i],S.seat[b.i]]);S.prev=p;render();say(p.length?`짝 ${p.length}쌍을 기억했어요.`:'이 배치에는 짝이 없어서 기억할 것이 없어요.')};
+$('#fix').onclick=()=>{const p=[];for(const a of S.desks)for(const b of S.desks)if(a.i<b.i&&S.seat[a.i]&&S.seat[b.i]&&near(a,b))p.push([S.seat[a.i],S.seat[b.i]]);S.prev=p;render();say('이 자리로 결정했어요!'+(p.length?' 다음에 뽑을 때는 되도록 새 짝이 돼요.':''))};
 $('#presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=S.roster.length,a=PRE[b.dataset.p][1](n);useDesks(a);if(a.length<n)say(`이 배치에는 ${a.length}명까지 들어가요. 책상을 더 놓아 주세요.`)};
 $('#block').onclick=()=>{block=!block;render()};$('#clear').onclick=()=>{snap();S.desks=[];S.seat={};S.lock=[];render()};
 $('#lsave').onclick=()=>{if(!S.desks.length)return say('저장할 책상이 없어요.');const name=$('#lname').value.trim()||'내 배치 '+(S.saved.length+1);S.saved=S.saved.filter(l=>l.name!=name);S.saved.push({name,d:S.desks.map(d=>[d.x,d.y])});$('#lname').value='';render();say(`'${name}' 배치를 저장했어요.`)};
@@ -276,7 +285,6 @@ $('#names').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=
 $('#mk').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v=='f')S.front=[...new Set([...S.front,...sel])];else for(const a of sel)for(const c of sel)if(a<c){S.forb=S.forb.filter(p=>p[0]!=a||p[1]!=c);S.forb.push([a,c,+b.dataset.v])}
  sel=[];$('#who').value='';render();say('저장했어요. 다음에 뽑을 때부터 지켜져요.')};
 $('#who').oninput=()=>{const q=$('#who').value.split(/[\s,·]+/).filter(Boolean);sel=[...new Set(q.flatMap(t=>{const m=/^\d+번?$/.test(t)?S.roster.filter(r=>r.id==parseInt(t)):S.roster.filter(r=>r.name==t);if(m.length)return m;const k=S.roster.filter(r=>r.name.includes(t));return t.length>1&&k.length==1?k:[]}).map(r=>r.id))];render()};
-$('#unveil').onclick=()=>{veil=false;render()};
 $('#forbs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.f)S.forb.splice(b.dataset.f,1);else{const p=S.forb[b.dataset.lv];p[2]=((p[2]??1)+1)%3}render()};$('#fronts').onclick=e=>{const b=e.target.closest('button');if(b){S.front.splice(b.dataset.r,1);render()}};
 $('#avoid').onclick=()=>{S.avoid=!S.avoid;render()};
 $('#roster').oninput=rc;addEventListener('resize',()=>{if(!rolling)render()});
@@ -284,7 +292,7 @@ $('#numfill').onclick=()=>{const n=Math.max(1,Math.min(60,+$('#lastn').value||30
 let sure=0;$('#wipe').onclick=()=>{if(!sure){sure=setTimeout(()=>{sure=0;$('#wipe').textContent='이름과 조건 모두 지우기'},4000);$('#wipe').textContent='한 번 더 누르면 모두 지워요';return}
  clearTimeout(sure);sure=0;$('#wipe').textContent='이름과 조건 모두 지우기';Object.assign(S,{roster:[],seat:{},forb:[],front:[],lock:[],prev:[]});sel=[];hist=[];fillRoster();render();say('이름과 조건을 지웠어요. 저장한 책상 배치는 그대로 있어요.')};
 $('#rsave').onclick=()=>{const r=readRoster();if(!r.length)return say('명렬이 비어 있어요.');const h=new Set(r.map(q=>q.id)),old=Object.fromEntries(S.roster.map(q=>[q.id,q.name])),same=i=>h.has(i)&&r.find(q=>q.id==i).name==old[i];
- S.forb=S.forb.filter(p=>p.slice(0,2).every(same));S.front=S.front.filter(same);S.prev=S.prev.filter(p=>p.slice(0,2).every(same));S.roster=r;sel=[];hist=[];S.seat={};S.lock=[];if(!S.desks.length)S.desks=PRE.pair[1](r.length);assign();tab='seat';render();say(S.desks.length<r.length?`학생 ${r.length}명을 넣었어요. 책상이 ${r.length-S.desks.length}개 모자라요.`:`학생 ${r.length}명을 넣었어요.`)};
-if(!S.roster.length){tab='list';fillRoster()}
+ S.forb=S.forb.filter(p=>p.slice(0,2).every(same));S.front=S.front.filter(same);S.prev=S.prev.filter(p=>p.slice(0,2).every(same));S.roster=r;sel=[];hist=[];S.seat={};S.lock=[];if(!S.desks.length)S.desks=PRE.pair[1](r.length);assign();tab='edit';quiet();say(S.desks.length<r.length?`학생 ${r.length}명을 넣었어요. 책상이 ${r.length-S.desks.length}개 모자라요.`:`학생 ${r.length}명을 넣었어요.`)};
+if(!S.roster.length){mode='prep';fillRoster()}
 render();
 }</script></body></html>
