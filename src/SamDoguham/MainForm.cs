@@ -57,6 +57,9 @@ namespace SamDoguham
 
         // ── 떠 있는 창 ──
         private readonly MemoBook _memos = MemoBook.Load();
+        private readonly AttendBook _attend = AttendBook.Load();   // 폰 출결 (이어 두었을 때만)
+        private readonly System.Windows.Forms.Timer _mail = new System.Windows.Forms.Timer { Interval = 60000 };
+        private LinkDialog _linking;
         private MemoForm _memo;
         private TimerForm _timer;
         private bool _leaving;   // 정말 끝내는 중 (메모 창이 떠 있어도 한결을 끈다)
@@ -87,6 +90,9 @@ namespace SamDoguham
                 _ = SelfUpdate.CleanUpAsync();
                 Startup.FixPath();
                 if (_memos.Open) ShowMemo();
+                _mail.Tick += (t, x) => { _ = _attend.SyncAsync(); };
+                _mail.Start();
+                _ = _attend.SyncAsync();
                 ShowBadges();
                 if (warning != null) Note(warning);
                 _ = ScanLessonsAsync();
@@ -100,7 +106,7 @@ namespace SamDoguham
                 await RefreshAsync(force: false);
             };
             Microsoft.Win32.SystemEvents.PowerModeChanged += OnPower;
-            Disposed += (s, e) => { _auto.Dispose(); Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPower; };
+            Disposed += (s, e) => { _auto.Dispose(); _mail.Dispose(); Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPower; };
             FormClosing += (s, e) =>
             {
                 if (_busy && _installing)
@@ -832,6 +838,7 @@ namespace SamDoguham
             else if (t.Kind == "web" && Store.IsWeb(t.Url))
             {
                 m.Items.Add("열기", null, (s, e) => OpenTarget(t.Url));
+                if (t.Id == "attendance" && AttendBook.Ready) m.Items.Add("폰 출결과 잇기", null, (s, e) => ShowLink());
                 m.Items.Add("주소 복사", null, (s, e) => { try { Clipboard.SetText(t.Url); } catch (Exception) { } });
             }
             m.Items.Add(new ToolStripSeparator());
@@ -1499,7 +1506,7 @@ namespace SamDoguham
         {
             if (_memo == null)
             {
-                _memo = new MemoForm(_memos, ShowMain) { Icon = Icon };
+                _memo = new MemoForm(_memos, ShowMain, _attend, ShowLink) { Icon = Icon };
                 _memo.FormClosed += (s, e) =>
                 {
                     _memo = null;
@@ -1511,6 +1518,20 @@ namespace SamDoguham
                 _memo.Show();
             }
             Front(_memo);
+        }
+
+        /// <summary>폰 출결과 잇는 창. 이어지면 메모장에 '오늘 출결' 칸이 생긴다.</summary>
+        private void ShowLink()
+        {
+            if (_linking == null)
+            {
+                try { _linking = new LinkDialog(_attend) { Icon = Icon }; }
+                catch (Exception) { Note("열쇠를 저장하지 못해서 폰과 이을 수 없어요. 디스크가 꽉 찼는지 봐 주세요."); return; }
+                _linking.FormClosed += (s, e) => _linking = null;
+                ShowMemo();
+                _linking.Show();
+            }
+            Front(_linking);
         }
 
         private void ShowTimer()

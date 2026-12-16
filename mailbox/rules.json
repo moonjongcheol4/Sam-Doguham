@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "box": {
+      "$box": {
+        ".read": "$box.matches(/^[A-Za-z0-9_-]{43}$/)",
+        ".write": "$box.matches(/^[A-Za-z0-9_-]{43}$/) && !newData.exists()",
+        "$msg": {
+          ".write": "$box.matches(/^[A-Za-z0-9_-]{43}$/) && $msg.matches(/^[A-Za-z0-9_-]{6,60}$/)",
+          ".validate": "newData.isString() && newData.val().length < 1500"
+        }
+      }
+    }
+  }
+}

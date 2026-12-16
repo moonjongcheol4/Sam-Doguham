@@ -21,17 +21,21 @@ namespace SamDoguham
         private readonly MemoTitle _title;
         private readonly Panel _body = new Panel { Dock = DockStyle.Fill };
         private readonly Timer _later = new Timer { Interval = 700 };
-        private readonly Action _showMain;
+        private readonly Action _showMain, _link;
+        private readonly AttendBar _attend;
         private bool _warned;
         private int? _lifted;   // 화면 아래에서 펴느라 위로 올라간 만큼 (다시 접으면 제자리로)
 
         public const string Hint = "엔터: 저장   ·   Shift+엔터: 줄 바꿈";
         private const int Edge = 5;   // 창 가장자리에서 크기를 바꾸는 두께
 
-        public MemoForm(MemoBook book, Action showMain)
+        /// <param name="link">'폰 출결과 잇기'를 누르면 할 일</param>
+        public MemoForm(MemoBook book, Action showMain, AttendBook attend, Action link)
         {
             _book = book;
             _showMain = showMain;
+            _link = link;
+            _attend = new AttendBar(attend) { Dock = DockStyle.Top };
             Text = "메모장";
             Font = Theme.Body(10);
             BackColor = MemoList.Paper;
@@ -73,6 +77,7 @@ namespace SamDoguham
 
             _title = new MemoTitle(this, () => Fold(!_book.Folded), Close, at => MoreMenu().Show(_title, at), () => _showMain()) { Dock = DockStyle.Top, Height = Px(32) };
             _body.Controls.Add(_list);
+            _body.Controls.Add(_attend);
             _body.Controls.Add(_hint);
             _body.Controls.Add(top);
             Controls.Add(_body);
@@ -83,7 +88,7 @@ namespace SamDoguham
             Count();
 
             Shown += (s, e) => { if (!_book.Folded) _input.Focus(); };
-            Activated += (s, e) => _list.Invalidate();   // 날이 바뀌면 "오늘"이 "어제"로
+            Activated += (s, e) => { _list.Invalidate(); _attend.Renew(); };   // 날이 바뀌면 "오늘"이 "어제"로
             FormClosing += (s, e) => { _later.Stop(); _list.EndEdit(true); Remember(); Keep(); };
             ResizeEnd += (s, e) => { _lifted = null; Remember(); Keep(); };
         }
@@ -98,7 +103,7 @@ namespace SamDoguham
         public void Fold(bool fold)
         {
             if (fold == _book.Folded) return;
-            if (fold) { _list.EndEdit(true); Remember(); }
+            if (fold) { _list.EndEdit(true); _attend.Open(false); Remember(); }
             _book.Folded = fold;
             _body.Visible = !fold;
             if (fold)
@@ -218,6 +223,7 @@ namespace SamDoguham
             var m = Theme.NewMenu();
             m.Items.Add((_book.OnTop ? "✓ " : "") + "항상 맨 위에 두기", null, (s, e) => { _book.OnTop = TopMost = !_book.OnTop; Keep(); });
             m.Items.Add("방금 지운 메모 되살리기", null, (s, e) => _list.Undo()).Enabled = _list.CanUndo;
+            if (AttendBook.Ready) m.Items.Add("폰 출결과 잇기", null, (s, e) => _link());
             m.Items.Add(new ToolStripSeparator());
             var slide = new ClearBar(_book.Clear) { Size = new Size(Px(230), Px(52)) };
             slide.Slid += v => { _book.Clear = v; Opacity = v / 100.0; _later.Stop(); _later.Start(); };

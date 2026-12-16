@@ -42,6 +42,7 @@ namespace SamDoguham
         // ── JSON 읽기·쓰기 ──────────────────────────────────────
 
         public static T Parse<T>(string text) => Json.Deserialize<T>(text);
+        public static string ToJson(object data) => Json.Serialize(data);
         public static object ParseLoose(string text) => Json.DeserializeObject(text);
 
         /// <summary>임시 파일에 먼저 쓴 뒤 바꿔치기한다. 쓰다가 꺼져도 원본이 깨지지 않게.</summary>
