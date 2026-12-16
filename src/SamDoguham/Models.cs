@@ -42,7 +42,8 @@ namespace SamDoguham
         public List<string> Hidden { get; set; } = new List<string>();     // 숨긴 공식 도구 id
         public List<string> Order { get; set; } = new List<string>();      // 공식 도구 순서
         public List<Shortcut> Shortcuts { get; set; } = new List<Shortcut>(); // 내 목록
-        public string LessonFolder { get; set; } = "";                     // 수업 자료 폴더
+        public string LessonFolder { get; set; } = "";                     // 예전(1.0.7 이하) 수업 자료 폴더. 읽을 때 LessonItems로 옮긴다
+        public List<string> LessonItems { get; set; } = new List<string>(); // 연결한 수업 자료 (폴더와 파일 여러 개)
         public Dictionary<string, string> TabOf { get; set; } = new Dictionary<string, string>();  // 내가 옮긴 탭 (도구 id → 탭 id)
         public List<TabDef> Tabs { get; set; } = new List<TabDef>();       // 내 탭 목록 (순서·이름)
         public string LessonTab { get; set; } = "lesson";                   // "내 수업 자료"를 보여 줄 탭

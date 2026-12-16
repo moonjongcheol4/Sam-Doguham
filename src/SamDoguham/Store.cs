@@ -13,7 +13,7 @@ namespace SamDoguham
     /// <summary>
     /// 파일 저장·읽기 담당.
     /// 모든 개인 자료는 %LOCALAPPDATA%\SamDoguham 폴더에 저장된다.
-    ///   settings.json        내 설정 (내 목록, 숨긴 도구, 순서, 수업 자료 폴더, 우리 학교)
+    ///   settings.json        내 설정 (내 목록, 숨긴 도구, 순서, 연결한 수업 자료, 우리 학교)
     ///   keys.json            API 키 (암호화, KeyVault.cs)
     ///   theme.json            고른 글꼴·아이콘 (다른 도구도 읽음)
     ///   Fonts\, Icons\        고른 글꼴 파일(AppFont.cs), 아이콘 파일(IconSet.cs)
@@ -67,7 +67,9 @@ namespace SamDoguham
                 s.Hidden = s.Hidden ?? new List<string>();
                 s.Order = s.Order ?? new List<string>();
                 s.Shortcuts = (s.Shortcuts ?? new List<Shortcut>()).Where(x => x != null && !string.IsNullOrWhiteSpace(x.Target)).ToList();
-                s.LessonFolder = s.LessonFolder ?? "";
+                s.LessonItems = (s.LessonItems ?? new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+                if (!string.IsNullOrEmpty(s.LessonFolder)) LessonTree.Add(s.LessonItems, s.LessonFolder);
+                s.LessonFolder = "";
                 s.TabOf = s.TabOf ?? new Dictionary<string, string>();
                 s.NameOf = s.NameOf ?? new Dictionary<string, string>();
                 s.Tabs = (s.Tabs ?? new List<TabDef>()).Where(x => x != null && !string.IsNullOrEmpty(x.Id)).ToList();

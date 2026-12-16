@@ -33,6 +33,7 @@ namespace SamDoguham
         private readonly Label _lessonInfo = new SmoothLabel();
         private readonly FlowLayoutPanel _lessonKinds = new FlowLayoutPanel { Dock = DockStyle.Top, WrapContents = false };
         private List<string> _lessonFiles = new List<string>();
+        private List<string> _lessonMissing = new List<string>();   // 연결했지만 지금 찾을 수 없는 것
         private string _lessonKind;   // 골라 보는 종류 (null이면 전체)
         private readonly Label _status = new SmoothLabel();
         private Button _refreshButton, _editButton;
@@ -316,9 +317,13 @@ namespace SamDoguham
             settings.Click += (s, e) => ShowSettings();
             var help = Theme.FlatButton("도움말");
             help.Click += (s, e) => ShowHelp();
-            _badge.Margin = new Padding(0, Px(4), Px(4), 0);
+            // 빨간 숫자는 [새로 확인]의 오른쪽 위 모서리에 걸친다. 단추 줄 위쪽에 그만큼 자리를 둔다.
+            int above = Px(6);
+            buttons.Padding = Padding.Empty;
+            foreach (var b in new[] { _editButton, settings, help }) b.Margin = new Padding(b.Margin.Left, above, 0, 0);
+            var refresh = new BadgedButton(_refreshButton, _badge, above, Px(8));
             _badge.Click += (s, e) => UpdateMenu().Show(_badge, new Point(0, _badge.Height + Px(2)));
-            buttons.Controls.AddRange(new Control[] { _badge, _refreshButton, _editButton, settings, help });
+            buttons.Controls.AddRange(new Control[] { refresh, _editButton, settings, help });
             header.Controls.Add(buttons);
             // 이름 오른쪽에 작은 설명. 나중에 넣은 것이 왼쪽 끝에 붙으므로 설명을 먼저 넣는다.
             var slogan = new SmoothLabel { Text = Slogan, AutoSize = true, Font = Theme.Body(10.5f), ForeColor = Theme.SubText, Dock = DockStyle.Left, Padding = new Padding(Px(6), Px(13), 0, 0) };
@@ -395,20 +400,21 @@ namespace SamDoguham
             var head = new Panel { Dock = DockStyle.Top, Height = Px(46), Padding = new Padding(Px(6), Px(12), 0, 0) };
             var caption = new SmoothLabel { Text = "내 수업 자료", Font = Theme.Title(14), AutoSize = true, Dock = DockStyle.Left };
             var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(Px(10), 0, 0, 0) };
-            var connect = Theme.FlatButton("폴더 연결", true);
-            connect.Click += async (s, e) => await ChooseLessonFolderAsync();
+            var addFolder = Theme.FlatButton("폴더 추가", true);
+            addFolder.Click += async (s, e) => await ChooseLessonFolderAsync();
+            var addFiles = Theme.FlatButton("파일 추가", true);
+            addFiles.Click += async (s, e) => await ChooseLessonFilesAsync();
             var reload = Theme.FlatButton("다시 읽기");
             reload.Click += async (s, e) => await ScanLessonsAsync();
-            var openFolder = Theme.FlatButton("폴더 열기");
-            openFolder.Click += (s, e) => { if (_settings.LessonFolder.Length > 0) OpenTarget(_settings.LessonFolder); };
-            var disconnect = Theme.FlatButton("연결 해제");
-            disconnect.Click += async (s, e) =>
+            var clear = Theme.FlatButton("모두 빼기");
+            clear.Click += async (s, e) =>
             {
-                if (_settings.LessonFolder.Length == 0) return;
-                _settings.LessonFolder = "";
+                int n = _settings.LessonItems.Count;
+                if (n == 0 || !Confirm($"연결한 수업 자료 {n}개를 모두 목록에서 뺄까요?\n컴퓨터에 있는 파일은 지워지지 않아요.")) return;
+                _settings.LessonItems.Clear();
                 if (SaveSettings()) await ScanLessonsAsync();
             };
-            bar.Controls.AddRange(new Control[] { connect, reload, openFolder, disconnect });
+            bar.Controls.AddRange(new Control[] { addFolder, addFiles, reload, clear });
             head.Controls.Add(bar);
             head.Controls.Add(caption);
 
@@ -431,7 +437,22 @@ namespace SamDoguham
             _lessonTree.NodeMouseClick += (s, e) =>
             {
                 if (e.Button == MouseButtons.Left && e.Node.Tag is string path) OpenTarget(path);
+                if (e.Button == MouseButtons.Right)
+                {
+                    _lessonTree.SelectedNode = e.Node;
+                    LessonMenu(e.Node)?.Show(_lessonTree, e.Location);
+                }
             };
+            // 탐색기에서 폴더나 파일을 여러 개 끌어다 놓아도 된다
+            foreach (Control c in new Control[] { _lessonTree, _lessonInfo })
+            {
+                c.AllowDrop = true;
+                c.DragEnter += (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+                c.DragDrop += (s, e) =>
+                {
+                    if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) BeginInvoke(new Action(async () => await AddLessonsAsync(paths)));
+                };
+            }
             _lessonTree.KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Enter && _lessonTree.SelectedNode?.Tag is string path) { e.SuppressKeyPress = true; OpenTarget(path); }
@@ -1242,16 +1263,60 @@ namespace SamDoguham
         {
             using (var d = new FolderBrowserDialog
             {
-                Description = "수업 자료가 들어 있는 폴더를 골라 주세요. (학년·단원 폴더가 있는 맨 위 폴더)",
+                Description = "추가할 수업 자료 폴더를 골라 주세요. 안에 든 폴더까지 단계별로 보여 줘요.",
                 ShowNewFolderButton = false,
-                SelectedPath = _settings.LessonFolder
+                SelectedPath = _settings.LessonItems.LastOrDefault(Directory.Exists) ?? ""
             })
+                if (d.ShowDialog(this) == DialogResult.OK) await AddLessonsAsync(new[] { d.SelectedPath });
+        }
+
+        private async Task ChooseLessonFilesAsync()
+        {
+            using (var d = new OpenFileDialog
             {
-                if (d.ShowDialog(this) != DialogResult.OK) return;
-                if (!Store.IsLocal(d.SelectedPath)) { Note("이 컴퓨터의 드라이브(C:, D: 등)에 있는 폴더를 골라 주세요."); return; }
-                _settings.LessonFolder = d.SelectedPath;
-                if (SaveSettings()) await ScanLessonsAsync();
+                Title = "추가할 수업 자료 고르기 (Ctrl을 누른 채 여러 개)",
+                Multiselect = true,
+                Filter = "수업 자료|" + LessonFiles.Patterns
+            })
+                if (d.ShowDialog(this) == DialogResult.OK) await AddLessonsAsync(d.FileNames);
+        }
+
+        /// <summary>폴더와 파일을 연결 목록에 더한다. 있던 것은 그대로 둔다.</summary>
+        private async Task AddLessonsAsync(IEnumerable<string> paths)
+        {
+            int added = 0, already = 0, cannot = 0;
+            foreach (var path in paths)
+            {
+                if (!Store.IsLocal(path) || !(Directory.Exists(path) || (File.Exists(path) && LessonFiles.KindOf(path) != null))) cannot++;
+                else if (LessonTree.Add(_settings.LessonItems, path)) added++;
+                else already++;
             }
+            if (added > 0 && SaveSettings()) await ScanLessonsAsync();
+            var said = new List<string>();
+            if (added > 0) said.Add($"수업 자료 {added}개를 추가했어요.");
+            if (already > 0) said.Add($"{already}개는 이미 목록에 있어요.");
+            if (cannot > 0) said.Add($"{cannot}개는 추가하지 못했어요. 이 컴퓨터의 폴더나 HTML·PPT·PDF·한글 같은 문서만 넣을 수 있어요.");
+            if (cannot > 0) Note(string.Join("\n", said)); else _status.Text = string.Join("  ", said);
+        }
+
+        /// <summary>수업 자료를 오른쪽 클릭했을 때. 직접 연결한 것만 뺄 수 있다.</summary>
+        private ContextMenuStrip LessonMenu(TreeNode node)
+        {
+            string path = node.Name;
+            if (path.Length == 0) return null;
+            bool file = node.Tag is string;
+            var m = Theme.NewMenu();
+            m.Closed += (s, e) => BeginInvoke(new Action(m.Dispose));
+            if (file) m.Items.Add("열기", null, (s, e) => OpenTarget(path));
+            string folder = file ? Path.GetDirectoryName(path) : path;
+            if (Directory.Exists(folder)) m.Items.Add(file ? "들어 있는 폴더 열기" : "폴더 열기", null, (s, e) => OpenTarget(folder));
+            if (_settings.LessonItems.Contains(path, StringComparer.OrdinalIgnoreCase))
+                m.Items.Add("목록에서 빼기 (파일은 그대로)", null, async (s, e) =>
+                {
+                    _settings.LessonItems.RemoveAll(x => string.Equals(x, path, StringComparison.OrdinalIgnoreCase));
+                    if (SaveSettings()) await ScanLessonsAsync();
+                });
+            return m.Items.Count > 0 ? m : null;
         }
 
         private async Task ScanLessonsAsync()
@@ -1259,33 +1324,37 @@ namespace SamDoguham
             _lessonScan?.Cancel();
             var run = new CancellationTokenSource();
             _lessonScan = run;
-            _lessonTree.Nodes.Clear();
-            _lessonFiles = new List<string>();
-            ShowLessonKinds();
 
-            string root = _settings.LessonFolder;
-            if (string.IsNullOrEmpty(root))
+            var items = _settings.LessonItems.ToList();
+            if (items.Count == 0)
             {
-                _lessonInfo.Text = "[폴더 연결]을 눌러 수업 자료 폴더를 연결하면, 여기서 한 번 클릭으로 열 수 있어요.";
+                _lessonFiles = new List<string>();
+                _lessonMissing = new List<string>();
+                ShowLessonKinds();
+                ShowLessonTree();
+                _lessonInfo.Text = "[폴더 추가]나 [파일 추가]를 누르거나, 폴더와 파일을 아래 빈칸에 끌어다 놓으세요. 여러 개 넣을 수 있어요.";
                 return;
             }
             _lessonInfo.Text = "수업 자료를 찾는 중…";
             try
             {
-                var files = await Task.Run(() => LessonFiles.Find(root, run.Token), run.Token);
+                var missing = new List<string>();
+                var files = await Task.Run(() => LessonFiles.FindAll(items, missing, run.Token), run.Token);
                 if (run.IsCancellationRequested || IsDisposed) return;
                 _lessonFiles = files.Take(LessonFiles.Limit).ToList();
+                _lessonMissing = missing;
                 if (_lessonFiles.All(f => LessonFiles.KindOf(f) != _lessonKind)) _lessonKind = null;
                 ShowLessonKinds();
-                ShowLessonTree(root);
-                _lessonInfo.Text = files.Count == 0
-                    ? $"{root} 에서 수업 자료(HTML·PPT·PDF·한글 등)를 찾지 못했습니다."
-                    : $"{root}  ·  자료 {_lessonFiles.Count:N0}개{(files.Count > _lessonFiles.Count ? "까지만 보여요" : "")}  ·  파일을 한 번 누르면 열려요";
+                ShowLessonTree();
+                _lessonInfo.Text = (files.Count == 0
+                        ? "연결한 곳에서 수업 자료(HTML·PPT·PDF·한글 등)를 찾지 못했어요"
+                        : $"자료 {_lessonFiles.Count:N0}개{(files.Count > _lessonFiles.Count ? "까지만 보여요" : "")}  ·  한 번 누르면 열려요")
+                    + (missing.Count > 0 ? $"  ·  {missing.Count}곳은 지금 찾을 수 없어요" : "") + "  ·  빼려면 연결한 폴더나 파일을 오른쪽 클릭";
             }
             catch (OperationCanceledException) { }
             catch (Exception)
             {
-                if (!IsDisposed) _lessonInfo.Text = "폴더를 읽지 못했습니다. 폴더 위치나 드라이브 연결을 확인해 주세요.";
+                if (!IsDisposed) _lessonInfo.Text = "수업 자료를 읽지 못했습니다. 폴더 위치나 드라이브 연결을 확인해 주세요.";
             }
         }
 
@@ -1302,7 +1371,7 @@ namespace SamDoguham
                 b.Click += (s, e) =>
                 {
                     _lessonKind = kind;
-                    ShowLessonTree(_settings.LessonFolder);
+                    ShowLessonTree();
                     BeginInvoke(new Action(ShowLessonKinds));   // 누른 단추를 그 자리에서 지우지 않도록 조금 뒤에
                 };
                 _lessonKinds.Controls.Add(b);
@@ -1311,29 +1380,38 @@ namespace SamDoguham
             foreach (var x in have) Add($"{x.Kind} {x.Count}", x.Kind);
         }
 
-        private void ShowLessonTree(string root)
+        private void ShowLessonTree()
         {
             var files = _lessonFiles.Where(f => _lessonKind == null || LessonFiles.KindOf(f) == _lessonKind).ToList();
+            var root = LessonTree.Build(_settings.LessonItems, files, _lessonMissing, showEmpty: _lessonKind == null);
+
+            // 펼치고 접어 둔 모습은 다시 그려도 그대로
+            var was = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            void Remember(TreeNodeCollection nodes)
+            {
+                foreach (TreeNode n in nodes) if (n.Nodes.Count > 0) { was[n.Name] = n.IsExpanded; Remember(n.Nodes); }
+            }
+            Remember(_lessonTree.Nodes);
+
             _lessonTree.BeginUpdate();
             _lessonTree.Nodes.Clear();
-            foreach (var f in files) AddLessonNode(root, f);
-            if (files.Count <= 30) _lessonTree.ExpandAll();   // 많지 않으면 펼쳐서 바로 보이게
+            AddLessonNodes(_lessonTree.Nodes, root, was, files.Count <= 30);   // 많지 않으면 펼쳐서 바로 보이게
             if (_lessonTree.Nodes.Count > 0) _lessonTree.Nodes[0].EnsureVisible();
             _lessonTree.EndUpdate();
         }
 
-        private void AddLessonNode(string root, string file)
+        private static void AddLessonNodes(TreeNodeCollection nodes, LessonNode from, Dictionary<string, bool> was, bool open)
         {
-            string rel = file.Substring(root.TrimEnd('\\').Length).TrimStart('\\');
-            var parts = rel.Split('\\');
-            var nodes = _lessonTree.Nodes;
-            for (int i = 0; i < parts.Length - 1; i++)
+            foreach (var f in from.Folders)
             {
-                string key = "d:" + parts[i];
-                var folder = nodes[key] ?? nodes.Add(key, parts[i]);
-                nodes = folder.Nodes;
+                var n = nodes.Add(f.Path, f.Missing ? f.Name + "   (지금 찾을 수 없어요)" : f.Name);
+                n.ToolTipText = f.Path;
+                if (f.Missing) n.ForeColor = Theme.SubText;
+                AddLessonNodes(n.Nodes, f, was, open);
+                if (was.TryGetValue(f.Path, out bool before) ? before : open) n.Expand();
             }
-            nodes.Add(new TreeNode(LessonFiles.Title(file)) { Tag = file, ToolTipText = file });
+            foreach (var file in from.Files)
+                nodes.Add(new TreeNode(LessonFiles.Title(file)) { Name = file, Tag = file, ToolTipText = file });
         }
 
         // ════════════════════════════════════════════════════════

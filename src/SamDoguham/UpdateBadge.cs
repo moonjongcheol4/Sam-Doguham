@@ -17,7 +17,7 @@ namespace SamDoguham
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             BackColor = Theme.Back;
             Cursor = Cursors.Hand;
-            Size = new Size(LogicalToDeviceUnits(28), LogicalToDeviceUnits(28));
+            Size = new Size(LogicalToDeviceUnits(22), LogicalToDeviceUnits(22));
             Visible = false;
         }
 
@@ -34,8 +34,20 @@ namespace SamDoguham
             if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) OnClick(EventArgs.Empty);
         }
 
-        protected override void OnPaint(PaintEventArgs e) =>
-            Draw(e.Graphics, new RectangleF(1, 1, Width - 3, Height - 3), Short(_count), 10.5f);
+        /// <summary>아래에 깔린 단추. 동그라미 바깥 모서리에 단추 모양을 이어 그린다.</summary>
+        public Button Under { get; set; }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (Under != null)
+            {
+                var box = new Rectangle(Under.Left - Left, Under.Top - Top, Under.Width, Under.Height);
+                bool over = Under.Enabled && Under.ClientRectangle.Contains(Under.PointToClient(MousePosition)) && !ClientRectangle.Contains(PointToClient(MousePosition));
+                using (var b = new SolidBrush(over ? Under.FlatAppearance.MouseOverBackColor : Under.BackColor)) e.Graphics.FillRectangle(b, box);
+                using (var p = new Pen(Under.FlatAppearance.BorderColor)) e.Graphics.DrawRectangle(p, box.X, box.Y, box.Width - 1, box.Height - 1);
+            }
+            Draw(e.Graphics, new RectangleF(1, 1, Width - 3, Height - 3), Short(_count), 9.5f);
+        }
 
         public static string Short(int count) => count > 9 ? "9+" : count.ToString();
 
@@ -45,6 +57,29 @@ namespace SamDoguham
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var b = new SolidBrush(Red)) g.FillEllipse(b, box);
             if (text.Length > 0) Theme.DrawText(g, text, Theme.Current, size, true, box, Color.White, StringAlignment.Center);
+        }
+    }
+
+    /// <summary>오른쪽 위 모서리에 빨간 숫자가 걸친 단추</summary>
+    public class BadgedButton : Panel
+    {
+        public BadgedButton(Button button, UpdateBadge badge, int above, int right)
+        {
+            Margin = new Padding(button.Margin.Left, 0, 0, 0);
+            button.Margin = Padding.Empty;
+            button.Location = new Point(0, above);
+            badge.Under = button;
+            Controls.Add(badge);    // 먼저 넣은 것이 위에 보인다
+            Controls.Add(button);
+            void Place()
+            {
+                badge.Location = new Point(button.Width + right - badge.Width, 0);
+                Size = new Size(button.Width + right, above + button.Height);
+            }
+            button.SizeChanged += (s, e) => Place();
+            button.MouseEnter += (s, e) => badge.Invalidate();
+            button.MouseLeave += (s, e) => badge.Invalidate();
+            Place();
         }
     }
 

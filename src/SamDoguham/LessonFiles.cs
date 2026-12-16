@@ -24,6 +24,9 @@ namespace SamDoguham
             [".doc"] = "기타", [".docx"] = "기타", [".xls"] = "기타", [".xlsx"] = "기타", [".mp4"] = "기타", [".show"] = "기타"
         };
 
+        /// <summary>파일 고르기 창에 쓰는 "*.html;*.ppt;…"</summary>
+        public static string Patterns => string.Join(";", KindOfExt.Keys.Select(x => "*" + x));
+
         /// <summary>파일의 종류. 수업 자료로 보지 않는 파일이면 null.</summary>
         public static string KindOf(string file) => KindOfExt.TryGetValue(Path.GetExtension(file), out var kind) ? kind : null;
 
@@ -32,6 +35,19 @@ namespace SamDoguham
         {
             string kind = KindOf(file);
             return Path.GetFileNameWithoutExtension(file) + "   [" + (kind == "기타" ? Path.GetExtension(file).TrimStart('.').ToUpperInvariant() : kind) + "]";
+        }
+
+        /// <summary>연결한 폴더와 파일에서 수업 자료를 모두 찾는다. 지금 없는 것은 missing에 담고 나머지는 그대로 보여 준다.</summary>
+        public static List<string> FindAll(IEnumerable<string> items, List<string> missing, CancellationToken token)
+        {
+            var all = new List<string>();
+            foreach (var item in items)
+            {
+                if (Directory.Exists(item)) all.AddRange(Find(item, token));
+                else if (File.Exists(item)) all.Add(item);
+                else missing.Add(item);
+            }
+            return all;
         }
 
         public static List<string> Find(string root, CancellationToken token)
