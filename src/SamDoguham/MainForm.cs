@@ -60,6 +60,8 @@ namespace SamDoguham
         private readonly AttendBook _attend = AttendBook.Load();   // 폰 출결 (이어 두었을 때만)
         private readonly System.Windows.Forms.Timer _mail = new System.Windows.Forms.Timer { Interval = 60000 };
         private LinkDialog _linking;
+        private readonly ClassBook _class = ClassBook.Load();      // 우리 반 명렬 (담임 도구가 모두 같이 쓴다)
+        private ClassForm _classForm;
         private MemoForm _memo;
         private TimerForm _timer;
         private bool _leaving;   // 정말 끝내는 중 (메모 창이 떠 있어도 한결을 끈다)
@@ -546,6 +548,7 @@ namespace SamDoguham
         {
             new ToolSpec { Id = "timer", Name = "타이머", Desc = "수업 시간 재기", Tab = "lesson", Kind = "inside", Color = "#2F6FB5", Icon = "T:타" },
             new ToolSpec { Id = "pick", Name = "뽑기", Desc = "번호·이름·모둠 뽑기", Tab = "lesson", Kind = "inside", Color = "#D8503F", Icon = "T:뽑" },
+            new ToolSpec { Id = "class", Name = "우리 반 명렬", Desc = "담임 도구가 같이 쓰는 명단", Tab = "homeroom", Kind = "inside", Color = "#4A6FA5", Icon = "T:명" },
             new ToolSpec { Id = "seat", Name = "자리 바꾸기", Desc = "짝·자리 랜덤 배치", Tab = "homeroom", Kind = "inside", Color = "#8A6A3B", Icon = "T:자" }
         };
 
@@ -936,8 +939,9 @@ namespace SamDoguham
         {
             if (t.Id == "timer" && t.Kind == "inside") { ShowTimer(); return; }
             if (t.Id == "pick" && t.Kind == "inside") { ShowPage(PickPage.Pick, t); return; }
-            if (t.Id == "attendance" && AttendBook.Ready) { ShowLink(); return; }   // 폰에서 쓰는 앱이라 여기서는 잇기 QR이나 오늘 출결을 띄운다
-            if (t.Id == "seat" && t.Kind == "inside") { ShowPage(PickPage.Seat, t); return; }
+            if (t.Id == "class" && t.Kind == "inside") { ShowClass(); return; }
+            if (t.Id == "attendance" && AttendBook.Ready) { WithClass(ShowLink); return; }   // 폰에서 쓰는 앱이라 여기서는 잇기 QR이나 오늘 출결을 띄운다
+            if (t.Id == "seat" && t.Kind == "inside") { WithClass(() => { _class.WritePage(); ShowPage(PickPage.Seat, t); }); return; }
             if (t.Kind == "soon") { Note($"'{t.Label()}'은(는) 아직 준비 중이에요."); return; }
             if (t.Kind == "web")
             {
@@ -1520,16 +1524,50 @@ namespace SamDoguham
             Front(_memo);
         }
 
+        // ── 우리 반 명렬 ───────────────────────────────────────
+
+        /// <summary>
+        /// 명렬이 필요한 담임 도구를 연다. 명렬이 아직 없으면 먼저 넣자고 한 번 물어본다.
+        /// 앞으로 명렬을 쓰는 담임 도구를 만들면 여기를 거쳐 연다.
+        /// </summary>
+        private void WithClass(Action open)
+        {
+            if (_class.Any || _settings.NoRoster) { open(); return; }
+            int a = Dialogs.Ask(this, "먼저 우리 반 명렬을 넣을까요?\n한 번만 넣으면 자리 바꾸기와 출석에서 같이 써요. 전출·전입도 거기서 한 번만 고치면 돼요.", "명렬 넣기", "명렬 없이 열기");
+            if (a == 0) ShowClass(open);
+            else if (a == 1) { _settings.NoRoster = true; Store.SaveSettings(_settings); open(); }
+        }
+
+        private void ShowClass(Action then = null)
+        {
+            if (_classForm == null)
+            {
+                _classForm = new ClassForm(_class) { Icon = Icon };
+                _classForm.FormClosed += (s, e) => _classForm = null;
+                _classForm.Stored += () =>
+                {
+                    if (_settings.NoRoster) { _settings.NoRoster = false; Store.SaveSettings(_settings); }
+                    if (then != null) { then(); return; }
+                    if (_linking != null) { Front(_linking); return; }   // 열려 있는 출석 창이 새 QR로 바뀌어 있다
+                    if (_attend.Met && _attend.PhoneRev != _class.Rev
+                        && Dialogs.Ask(this, "명렬을 저장했어요. 자리 바꾸기에는 바로 들어가요.\n폰 출석 앱도 똑같이 맞추려면 QR을 한 번 찍어 주세요.", "QR 띄우기", "나중에") == 0) ShowLink();
+                    else if (!_attend.Met) Note("명렬을 저장했어요. 이제 [자리 바꾸기]와 [출석]을 바로 쓸 수 있어요.");
+                };
+                _classForm.Show();
+            }
+            Front(_classForm);
+        }
+
         /// <summary>폰 출결과 잇는 창. 이어지면 메모장에 '오늘 출결' 칸이 생긴다. [출석] 타일과 메모장의 ··· 메뉴에서 연다.</summary>
         private void ShowLink()
         {
             if (_linking == null)
             {
-                try { _linking = new LinkDialog(_attend) { Icon = Icon }; }
+                try { _linking = new LinkDialog(_attend, _class) { Icon = Icon }; }
                 catch (Exception) { Note("열쇠를 저장하지 못해서 폰과 이을 수 없어요. 디스크가 꽉 찼는지 봐 주세요."); return; }
                 _linking.FormClosed += (s, e) => _linking = null;
                 _linking.JustMet += ShowMemo;
-                _linking.OpenRoster += () => OpenTarget(Mailbox.AppUrl + "roster.html");
+                _linking.OpenClass += () => ShowClass();
                 _linking.OpenHelp += () => { var t = AllTools().Find(x => x.Id == "attendance"); if (t != null) HelpDialog.ShowFor(this, t); };
                 _linking.Show();
             }

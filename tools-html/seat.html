@@ -102,6 +102,11 @@ textarea{width:100%;min-height:min(420px,56vh);padding:12px;border:2px solid #B6
  </div>
 </div>
 
+<div class="two" id="pClass" hidden>
+ <div class="card"><h2 id="ccount"></h2><p class="note" style="margin:4px 0 12px">한결의 [우리 반 명렬]에서 온 명단이에요.</p><div id="cnames" class="row"></div></div>
+ <div class="side"><section><h2>고치려면</h2><p class="note">한결의 [우리 반 명렬]에서 고치고 저장하세요. 이 화면으로 돌아오면 저절로 바뀌어요.</p><p class="note">전출·면제한 학생은 자리에서 빠지고, 전입생은 빈 책상에 앉아요. 다른 학생의 자리와 조건은 그대로예요.</p></section></div>
+</div>
+
 <div class="two" id="pList" hidden>
  <div class="card"><h2>명렬 붙여넣기</h2><p class="note" style="margin:4px 0 12px">엑셀이나 한글 표에서 복사해서 붙여넣으세요. 출석 앱에 넣는 명단을 그대로 넣어도 번호와 이름만 골라 쓰고, 연락처는 저장하지 않아요.</p><textarea id="roster" aria-label="명렬" spellcheck="false"></textarea></div>
  <div class="side"><section><h2 id="rcount"></h2><div class="row"><button class="main" id="rsave">이 명렬 쓰기</button></div><p class="note">빠진 번호는 건너뛰어도 괜찮아요. 명렬에서 빠진 학생의 조건은 같이 지워져요.</p></section><section><h2>이름 없이 번호만</h2><div class="row"><span>1번부터</span><input id="lastn" type="number" min="1" max="60" value="30" aria-label="끝 번호" class="in" style="width:90px"><span>번까지</span><button id="numfill">채우기</button></div></section><section id="wipeBox"><h2>학년이 끝나면</h2><button id="wipe">이름과 조건 모두 지우기</button></section></div>
@@ -208,7 +213,8 @@ const chips=(a,k,t)=>a.length?a.map((v,i)=>`<span class="chip">${esc(t(v))}<butt
 function render(){
  $$('#nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==tab));
  const prep=mode=='prep',shown=prep&&!veil;$('#show').hidden=prep;$('#veil').hidden=!(prep&&veil);$('#prep').hidden=!shown;
- for(const[k,p]of[['edit','#pEdit'],['rule','#pRule'],['list','#pList'],['check','#pCheck'],['print','#pPrint']])$(p).hidden=tab!=k;
+ for(const[k,p]of[['edit','#pEdit'],['rule','#pRule'],['list',S.rev?'#pClass':'#pList'],['check','#pCheck'],['print','#pPrint']])$(p).hidden=tab!=k;$(S.rev?'#pList':'#pClass').hidden=true;
+ if(S.rev){$('#ccount').textContent=`${S.cls||'우리 반'} ${S.roster.length}명`;$('#cnames').innerHTML=S.roster.map(r=>`<span class="chip"><small>${r.id}</small>&nbsp;${esc(r.name)}</span>`).join('')}
  $('#show').classList.toggle('flip2',S.flip);if(!prep)paint($('#showRoom'),false,true);if(shown&&tab=='check')paint($('#setRoom'),true);else $('#setRoom').innerHTML='';paintEdit();
  const v=viol(S.seat),f=frontBad(S.seat),seated=new Set(Object.keys(byStu(S.seat)).map(Number)),out=S.roster.filter(r=>!seated.has(r.id));
  $$('.tray').forEach(t=>t.textContent=out.length?`아직 자리가 없는 학생 ${out.length}명: ${out.map(r=>r.name).join(', ')}`:'');
@@ -258,7 +264,7 @@ const slots=()=>{$('#showRoom').insertAdjacentHTML('afterbegin',$$('#showRoom .d
 function roll(){if(rolling||!S.desks.length||!S.roster.length)return;
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return drawSeats();
  const old={},ghost=[];for(const x of seats()){old[S.seat[x.d.i]]={x:x.e.offsetLeft,y:x.e.offsetTop};const g=x.e.cloneNode(true);g.removeAttribute('data-d');g.style.zIndex=4;ghost.push(g)}
- snap();assign();rolling=true;render();const k=nextFx(),end=()=>{if(!rolling)return;clearTimeout(late);rolling=false;render()},late=setTimeout(end,15000);$('#showRoom').dataset.fx=k;
+ snap();assign();rolling=true;render();const k=nextFx(),end=()=>{if(!rolling)return;clearTimeout(cut);rolling=false;render();if(late){const c=late;late=null;follow(c)}},cut=setTimeout(end,15000);$('#showRoom').dataset.fx=k;
  Promise.resolve().then(()=>FX[k](old,ghost)).then(end,end)}
 // 자리 끌어서 바꾸기
 function seatDrag(el,teacher){el.addEventListener('pointerdown',e=>{const k=e.target.closest('.desk');if(!k||rolling||e.button)return;
@@ -348,6 +354,29 @@ let sure=0;$('#wipe').onclick=()=>{if(!sure){sure=setTimeout(()=>{sure=0;$('#wip
  clearTimeout(sure);sure=0;$('#wipe').textContent='이름과 조건 모두 지우기';Object.assign(S,{roster:[],seat:{},forb:[],front:[],lock:[],prev:[],cls:'',msg:''});sel=[];hist=[];fillRoster();render();say('이름과 조건을 지웠어요. 저장한 책상 배치는 그대로 있어요.')};
 $('#rsave').onclick=()=>{const r=readRoster();if(!r.length)return say('명렬이 비어 있어요.');const h=new Set(r.map(q=>q.id)),old=Object.fromEntries(S.roster.map(q=>[q.id,q.name])),same=i=>h.has(i)&&r.find(q=>q.id==i).name==old[i];
  S.forb=S.forb.filter(p=>p.slice(0,2).every(same));S.front=S.front.filter(same);S.prev=S.prev.filter(p=>p.slice(0,2).every(same));S.roster=r;sel=[];hist=[];S.seat={};S.lock=[];if(!S.desks.length)S.desks=PRE.pair[1](r.length);assign();tab='edit';quiet();say(S.desks.length<r.length?`학생 ${r.length}명을 넣었어요. 책상이 ${r.length-S.desks.length}개 모자라요.`:`학생 ${r.length}명을 넣었어요.`)};
+// 한결의 [우리 반 명렬](옆에 있는 class.js)을 따라간다. 화면이 앞으로 나올 때마다 다시 읽는다.
+// 학생마다 바뀌지 않는 표시(key)가 있어서, 번호나 이름을 고쳐도 자리와 조건이 이어진다
+let late=null;
+const follow=c=>{
+ if(rolling){late=c;return}
+ if(!c){if(S.rev){Object.assign(S,{roster:[],seat:{},forb:[],front:[],lock:[],prev:[],cls:'',msg:'',rev:0});sel=[];hist=[];mode='prep';tab='list';veil=false;quiet()}return}
+ if(S.rev==c.rev)return;
+ const r=c.stu.map(([id,name,key])=>({id,name,key})),to={},first=!S.roster.length;
+ for(const o of S.roster){const q=o.key?r.find(x=>x.key==o.key):r.find(x=>x.id==o.id&&x.name==o.name)||(S.roster.filter(x=>x.name==o.name).length==1&&r.find(x=>x.name==o.name));if(q)to[o.id]=q.id}
+ const pair=a=>a.filter(p=>to[p[0]]&&to[p[1]]).map(([a,b,...l])=>[Math.min(to[a],to[b]),Math.max(to[a],to[b]),...l]);
+ S.forb=pair(S.forb);S.prev=pair(S.prev);S.front=S.front.filter(i=>to[i]).map(i=>to[i]);
+ const seat={};for(const d in S.seat)if(to[S.seat[d]])seat[d]=to[S.seat[d]];
+ const had=Object.keys(S.seat).length>0;S.seat=seat;S.lock=S.lock.filter(d=>seat[d]);S.roster=r;S.cls=c.cls;S.rev=c.rev;sel=[];hist=[];
+ if(!S.desks.length)S.desks=PRE.pair[1](r.length);
+ if(!had)assign();else{ // 전입생은 앞쪽 빈 책상부터, 모자라면 책상을 하나 더 놓는다
+  const sat=new Set(Object.values(S.seat)),wait=r.filter(x=>!sat.has(x.id));
+  if(S.desks.length<r.length)$('#add').onclick();
+  for(const d of[...S.desks].sort((a,b)=>a.y-b.y||a.x-b.x))if(wait.length&&!S.seat[d.i])S.seat[d.i]=wait.shift().id}
+ if(first){mode='prep';veil=false;tab='edit'}
+ quiet();say(`우리 반 명렬 ${r.length}명을 가져왔어요.`)};
+window.HGCLASS=follow;
+const peek=()=>{const s=document.createElement('script');s.src='class.js?'+Date.now();s.onload=s.onerror=()=>s.remove();document.head.append(s)};
+addEventListener('focus',peek);document.addEventListener('visibilitychange',()=>{if(!document.hidden)peek()});
 if(!S.roster.length){mode='prep';fillRoster()}
-render();
+render();peek();
 }</script></body></html>

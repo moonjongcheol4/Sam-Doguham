@@ -50,6 +50,7 @@ namespace SamDoguham
         public bool HomeroomTab { get; set; }                              // "담임 도구" 탭을 한 번 만들어 줬는지 (지우면 다시 안 만든다)
         public string LessonTab { get; set; } = "lesson";                   // "내 수업 자료"를 보여 줄 탭
         public Dictionary<string, string> NameOf { get; set; } = new Dictionary<string, string>(); // 내가 바꾼 이름 (id → 이름)
+        public bool NoRoster { get; set; }                                 // 명렬 없이 쓰기로 했는지 (담임이 아닌 선생님). 명렬을 넣으면 꺼진다
         public School School { get; set; }                                 // 우리 학교 (안 골랐으면 null)
     }
 

@@ -89,6 +89,8 @@ namespace SamDoguham
         {
             private readonly AttendBook _book;
             private List<Attend> _items = new List<Attend>();
+            /// <summary>줄에 쓸 글. 메모장은 번호만, [출석] 창은 이름까지.</summary>
+            public Func<Attend, string> Label = a => a.Words();
             public int RowHeight => LogicalToDeviceUnits(34);
 
             public Rows(AttendBook book)
@@ -136,11 +138,11 @@ namespace SamDoguham
                             g.DrawLines(p, new[] { new PointF(dot.X + 4.5f * u, dot.Y + 9.5f * u), new PointF(dot.X + 8 * u, dot.Y + 13 * u), new PointF(dot.X + 13.5f * u, dot.Y + 6 * u) });
                     string when = a.When(today);
                     float side = Theme.DrawLabel(null, when, 9.5f, false, RectangleF.Empty, MemoList.Pale, DeviceDpi) + 14 * u;
-                    Theme.DrawText(g, a.Words(), Theme.Current, 11, false, new RectangleF(38 * u, y, Math.Max(40, w - 38 * u - side), RowHeight), a.Done ? MemoList.Pale : MemoList.Ink, StringAlignment.Near);
+                    Theme.DrawText(g, Label(a), Theme.Current, 11, false, new RectangleF(38 * u, y, Math.Max(40, w - 38 * u - side), RowHeight), a.Done ? MemoList.Pale : MemoList.Ink, StringAlignment.Near);
                     Theme.DrawLabel(g, when, 9.5f, false, new RectangleF(w - side, y, side - 6 * u, RowHeight), MemoList.Pale, DeviceDpi);
                     if (a.Done)
                         using (var p = new Pen(MemoList.Pale, 1.2f * u))
-                            g.DrawLine(p, 38 * u, y + RowHeight / 2f, 38 * u + Math.Min(w - 38 * u - side, Theme.DrawLabel(null, a.Words(), 11, false, RectangleF.Empty, MemoList.Pale, DeviceDpi)), y + RowHeight / 2f);
+                            g.DrawLine(p, 38 * u, y + RowHeight / 2f, 38 * u + Math.Min(w - 38 * u - side, Theme.DrawLabel(null, Label(a), 11, false, RectangleF.Empty, MemoList.Pale, DeviceDpi)), y + RowHeight / 2f);
                 }
             }
         }
@@ -148,25 +150,29 @@ namespace SamDoguham
 
     /// <summary>
     /// [출석]을 누르면 뜨는 창. 앱은 폰에서 쓴다.
-    /// 잇기 전에는 폰과 이 컴퓨터를 짝짓는 '잇기 QR'을, 이은 뒤에는 폰에서 온 오늘 출결을 보여 준다.
+    /// 폰에 아무것도 없거나 명렬이 바뀌었으면 QR을, 다 맞으면 폰에서 온 오늘 출결을 보여 준다.
+    /// QR 하나에 우리 반 명렬과 이 컴퓨터의 열쇠가 같이 들어 있다.
     /// </summary>
     public class LinkDialog : Form
     {
         private readonly AttendBook _book;
+        private readonly ClassBook _class;
         private readonly SmoothLabel _head = new SmoothLabel { UseCompatibleTextRendering = true }, _say = new SmoothLabel { UseCompatibleTextRendering = true };
         private readonly PictureBox _qr = new PictureBox { SizeMode = PictureBoxSizeMode.CenterImage, BackColor = Color.White };
         private readonly AttendBar.Rows _rows;
         private readonly Timer _look = new Timer { Interval = 3000 };
         private readonly FlowLayoutPanel _row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
-        private bool _was;
+        private bool _was, _later, _again;   // 예전에 이어져 있었는지, 명렬은 나중에 옮기기로 했는지, 일부러 QR을 열었는지
+        private long _rev;
         private int _ticks;
 
-        public event Action JustMet, OpenRoster, OpenHelp;
+        public event Action JustMet, OpenClass, OpenHelp;
 
-        public LinkDialog(AttendBook book)
+        public LinkDialog(AttendBook book, ClassBook cls)
         {
             _book = book;
-            _rows = new AttendBar.Rows(book);
+            _class = cls;
+            _rows = new AttendBar.Rows(book) { Label = WithName };
             Text = "출석";
             Font = Theme.Body(10);
             BackColor = Theme.Back;
@@ -182,49 +188,75 @@ namespace SamDoguham
             Controls.AddRange(new Control[] { _head, _say, _qr, _rows, _row });
             if (!book.On) book.StartLink();
             _was = book.Met;
+            _rev = book.PhoneRev;
             Fill();
             book.Changed += Fill;
-            // 잇기를 기다릴 때는 3초마다, 이은 뒤에는 15초마다 우체통을 본다
-            _look.Tick += async (s, e) => { if (!_book.Met || _ticks++ % 5 == 0) await _book.SyncAsync(); };
+            cls.Changed += Fill;
+            // QR을 찍기를 기다릴 때는 3초마다, 아니면 15초마다 우체통을 본다
+            _look.Tick += async (s, e) => { if (_qr.Visible || _ticks++ % 5 == 0) await _book.SyncAsync(); };
             _look.Start();
             if (book.Met) _ = book.SyncAsync();
-            Disposed += (s, e) => { _look.Dispose(); book.Changed -= Fill; _qr.Image?.Dispose(); };
+            Disposed += (s, e) => { _look.Dispose(); book.Changed -= Fill; cls.Changed -= Fill; _qr.Image?.Dispose(); };
         }
 
         private int Px(int n) => LogicalToDeviceUnits(n);
+
+        /// <summary>폰 명렬이 이 컴퓨터 명렬과 다른지</summary>
+        private bool Stale => _class.Any && _book.PhoneRev != _class.Rev;
+
+        /// <summary>폰은 번호만 보내므로, 이름은 이 컴퓨터의 명렬에서 찾아 붙인다.</summary>
+        private string WithName(Attend a)
+        {
+            var s = a.Class.Length > 0 ? null : _class.All.FirstOrDefault(x => x.No == a.No && x.Here) ?? _class.All.FirstOrDefault(x => x.No == a.No);
+            return s == null || s.Name == a.No + "번" ? a.Words() : a.Words().Replace(a.No + "번", a.No + "번 " + s.Name);
+        }
 
         private void Fill()
         {
             if (IsDisposed || !_book.On) return;
             SuspendLayout();
             while (_row.Controls.Count > 0) _row.Controls[0].Dispose();
-            bool met = _book.Met;
-            int n = met ? _book.Shown().Count : 0;
-            _qr.Visible = !met;
+            if (_book.PhoneRev != _rev) { _rev = _book.PhoneRev; _again = false; }   // 방금 폰이 찍었다
+            bool met = _book.Met, qr = !met || _again || Stale && !_later;
+            int n = qr ? 0 : _book.Shown().Count;
+            _qr.Visible = qr;
             _rows.Visible = n > 0;
-            if (met)
+            int size = 0;
+            if (qr)
             {
-                _head.Text = n > 0 ? _book.Title() : "폰과 이어져 있어요";
-                _say.Text = n > 0
-                    ? "동그라미를 누르면 나이스에 넣은 것으로 표시되고, 폰에도 똑같이 표시돼요. 이름은 폰에만 있어서 여기에는 번호만 보여요."
-                    : "오늘 적은 출결이 아직 없어요. 폰의 [오늘 출결]에서 이름을 눌러 적으면 1분 안에 여기와 메모장에 번호로 올라와요.\n\n폰에 명렬을 아직 안 넣었다면 폰에 번호와 이름을 붙여넣으세요. 엑셀로 있으면 아래 [엑셀로 명렬 넣기]를 누르세요.";
+                string roster = _class.Any ? _class.PhoneText() : "";
+                Bitmap image;
+                try { image = Picture(Mailbox.QrText(_book.Secret, roster), Px(roster.Length > 0 ? 480 : 310)); }
+                catch (ArgumentException) { roster = ""; image = Picture(Mailbox.QrText(_book.Secret), Px(310)); }   // 학생이 너무 많아 안 들어갈 때
+                var old = _qr.Image;
+                _qr.Image = image;
+                old?.Dispose();
+                size = Math.Max(image.Width, Px(310)) + Px(6);
+                string who = (_class.Name.Length > 0 ? _class.Name + " " : "") + _class.Here().Count + "명";
+                bool full = roster.Length > 0;
+                _head.Text = !met ? "폰으로 이 QR을 찍으세요" : "폰 명렬 새로 맞추기";
+                _say.Text = !met
+                    ? "출석은 폰에서 적어요. 이 QR 하나면 " + (full ? "우리 반 명렬(" + who + ")이 폰에 들어가고, 폰과 이 컴퓨터도 이어져요." : "폰에서 앱이 열리고 이 컴퓨터와 이어져요.")
+                      + "\n\n1. 폰 기본 카메라로 찍고, 나온 주소를 누르세요.\n2. 폰에서 [" + (full ? "넣고 잇기" : "잇기") + "]를 누르세요."
+                      + (full ? "\n\n이름과 연락처가 들어 있으니 다른 사람에게 보이지 마세요." : "\n\n아래 [우리 반 명렬]에 명렬을 먼저 넣으면 이 QR로 명렬까지 한 번에 넘어가요.")
+                    : "우리 반 명렬이 바뀌었으면 폰으로 이 QR을 한 번 찍으세요. 폰 명렬이 컴퓨터와 똑같이(" + who + ") 바뀌어요.\n\n폰에 적어 둔 출결과 체험학습 확인은 그대로 있어요.\n\n이름과 연락처가 들어 있으니 다른 사람에게 보이지 마세요.";
+                _say.Text += "\n\n아이폰은 홈 화면에 넣은 앱을 열고 설정 → [컴퓨터와 잇기]에서 찍으세요.";
             }
             else
             {
-                _head.Text = "폰과 이 컴퓨터 잇기";
-                _say.Text = "출석은 폰에서 적어요. 이 QR은 폰과 이 컴퓨터를 짝짓는 [잇기 QR]이에요. 처음 한 번만 찍으면 돼요.\n\n"
-                    + "1. 폰 카메라로 QR을 찍으면 앱이 열려요.\n2. 폰에서 [잇기]를 누르세요.\n3. 폰에 번호와 이름을 붙여넣으세요.\n\n"
-                    + "명렬은 이 QR로 넘어가지 않아요. 엑셀에 있는 명렬은 아래 [엑셀로 명렬 넣기]에서 나오는 [명렬 QR]을 따로 찍어요.\n\n"
-                    + "아이폰은 홈 화면에 넣은 앱을 열고 설정 → [컴퓨터 메모장과 잇기]에서 찍으세요.";
-                var old = _qr.Image;
-                _qr.Image = Picture(Mailbox.QrText(_book.Secret), Px(310));
-                old?.Dispose();
+                _head.Text = n > 0 ? _book.Title() : "오늘 출결 없음";
+                _say.Text = n > 0
+                    ? "동그라미를 누르면 나이스에 넣은 것으로 표시되고, 폰에도 똑같이 표시돼요."
+                    : "폰과 이어져 있어요. 폰의 [오늘 출결]에서 이름을 눌러 적으면 1분 안에 여기와 메모장에 올라와요.";
+                if (Stale) _say.Text += "\n폰 명렬이 컴퓨터와 달라요. [폰 명렬 맞추기]를 눌러 주세요.";
             }
             Add("닫기", true, Close);
-            Add("엑셀로 명렬 넣기", false, () => { TopMost = false; OpenRoster?.Invoke(); });
+            if (qr && met) Add("오늘 출결 보기", false, () => { _later = true; _again = false; Fill(); });
+            Add("우리 반 명렬", false, () => { TopMost = false; OpenClass?.Invoke(); });
+            if (!qr && _class.Any) Add("폰 명렬 맞추기", false, () => { _later = false; _again = true; Fill(); });
             Add("사용법", false, () => { TopMost = false; OpenHelp?.Invoke(); });
             if (met) Add("잇기 바꾸기", false, Change);
-            Arrange(met, n);
+            Arrange(qr, n, size);
             ResumeLayout();
             if (met && !_was) { _was = true; if (IsHandleCreated) BeginInvoke(new Action(() => JustMet?.Invoke())); }
         }
@@ -240,9 +272,9 @@ namespace SamDoguham
         }
 
         /// <summary>글꼴마다 너비가 달라서, 글과 단추의 실제 크기를 재서 놓는다.</summary>
-        private void Arrange(bool met, int n)
+        private void Arrange(bool qr, int n, int size)
         {
-            int gap = Px(22), room = Px(met ? 420 : 400), left = met ? gap : gap + Px(310) + gap, width = left + room + gap;
+            int gap = Px(22), room = Px(qr ? 340 : 520), left = qr ? gap + size + gap : gap, width = left + room + gap;
             _head.SetBounds(left, gap, room, Tall(_head, room));
             int y = _head.Bottom + Px(8);
             if (n > 0)
@@ -253,7 +285,7 @@ namespace SamDoguham
             }
             _say.SetBounds(left, y, room, Tall(_say, room));
             y = _say.Bottom;
-            if (!met) { _qr.SetBounds(gap, gap, Px(310), Px(310)); y = Math.Max(y, _qr.Bottom); }
+            if (qr) { _qr.SetBounds(gap, gap, size, size); y = Math.Max(y, _qr.Bottom); }
             int wide = width - 2 * gap + Px(4);
             _row.MaximumSize = new Size(wide, 0);
             _row.Location = new Point(gap - Px(4), y + Px(12));

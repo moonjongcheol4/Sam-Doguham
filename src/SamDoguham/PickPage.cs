@@ -16,6 +16,7 @@ namespace SamDoguham
     {
         public const string Pick = "pick.html", Seat = "seat.html";
 
+        /// <summary>화면을 띄운다. 자리 바꾸기는 옆에 있는 class.js(우리 반 명렬의 번호와 이름)를 읽는다.</summary>
         public static void Open(string name)
         {
             string FilePath = Path.Combine(Store.Root, name), page = Build(name);

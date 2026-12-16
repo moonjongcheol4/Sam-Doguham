@@ -49,6 +49,7 @@ namespace SamDoguham
         {
             public List<Attend> Items { get; set; } = new List<Attend>();
             public Dictionary<string, long> Waiting { get; set; } = new Dictionary<string, long>();   // 폰에 알려 줄 것 (기록 id → 바뀐 때)
+            public long PhoneRev { get; set; }   // 폰에 들어 있는 명렬이 어느 때 것인지 (ClassBook.Rev, 모르면 0)
             public bool Met { get; set; }   // 폰이 QR을 찍어 한 번이라도 인사했는지
         }
 
@@ -57,6 +58,7 @@ namespace SamDoguham
         {
             public int v { get; set; }
             public int h { get; set; }
+            public long r { get; set; }
             public string i { get; set; }
             public long u { get; set; }
             public int x { get; set; }
@@ -84,6 +86,7 @@ namespace SamDoguham
         public bool On => _box != null;
         public bool Met => On && _data.Met;
         public string Secret => _secret;
+        public long PhoneRev => _data.PhoneRev;
 
         public static AttendBook Load()
         {
@@ -151,6 +154,7 @@ namespace SamDoguham
             _secret = key;
             _box = new Mailbox(key);
             _data.Met = false;
+            _data.PhoneRev = 0;
             _data.Waiting.Clear();
             Save();
             Changed?.Invoke();
@@ -229,7 +233,7 @@ namespace SamDoguham
         private bool Take(Note n)
         {
             if (n.v != 1) return false;
-            if (n.h == 1) { bool first = !_data.Met; _data.Met = true; return first; }
+            if (n.h == 1) { bool news = !_data.Met || _data.PhoneRev != n.r; _data.Met = true; _data.PhoneRev = n.r; return news; }
             if (string.IsNullOrEmpty(n.i)) return false;
             var a = _data.Items.Find(x => x.Id == n.i);
             if (a != null && n.u <= a.Stamp) return false;

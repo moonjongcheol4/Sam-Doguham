@@ -3,7 +3,7 @@ import io,struct,subprocess,zipfile,sys
 import icons as I
 from icons import *
 from PIL import Image
-ID=dict(sam="sam",qr="qr",pdf="pdf",neis="neis",gong="pumui",han="hangul",att="attendance",odab="odab",sci="science",timer="timer",pick="pick",seat="seat")
+ID=dict(sam="sam",qr="qr",pdf="pdf",neis="neis",gong="pumui",han="hangul",att="attendance",odab="odab",sci="science",timer="timer",pick="pick",seat="seat",cls="class")
 _face=I.face
 def small_B(k):
     c=COL[k];d=mix(c,"#000000",.28)
