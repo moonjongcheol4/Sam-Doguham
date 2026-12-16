@@ -227,9 +227,11 @@ function render(){
  $$('.undo').forEach(b=>b.disabled=!hist.length||rolling);$('#fix').disabled=$('#toPrep').disabled=rolling;$$('.flipb').forEach(b=>b.textContent=S.flip?'학생 쪽에서 보기':'교탁에서 보기');
  $('#sdraw').disabled=rolling;save()}
 function drawSeats(){snap();assign();render()}
-// 자리 섞기 효과 세 가지. 새 자리는 먼저 정해 두고 보여 주는 방법만 다르다. 세 가지가 한 번씩 다 나온 다음에 다시 섞인다
-let bag=[],lastFx='';
-const nextFx=()=>{if(!bag.length){bag=shuf(Object.keys(FX));if(bag[0]==lastFx)bag.push(bag.shift())}return lastFx=bag.shift()};
+// 자리 섞기 효과 세 가지. 새 자리는 먼저 정해 두고 보여 주는 방법만 다르다. 세 가지가 한 번씩 다 나온 다음에 순서를 다시 섞는다
+// 어디까지 나왔는지 저장해 두어서, 오랜만에 다시 열어도 지난번 다음 효과부터 나오고 순서도 지난번과 다르다
+const nextFx=()=>{const K=Object.keys(FX),m=S.fx&&Array.isArray(S.fx.bag)?S.fx:{bag:[],last:'',was:''};m.bag=m.bag.filter(k=>FX[k]);
+ if(!m.bag.length){do m.bag=shuf([...K]);while(m.bag[0]==m.last||m.bag.join()==m.was);m.was=m.bag.join()}
+ m.last=m.bag.shift();S.fx=m;save();return m.last};
 const seats=()=>$$('#showRoom .desk[data-d]:not(.empty)').map(e=>({e,d:S.desks.find(q=>q.i==e.dataset.d),b:e.querySelector('b'),n:e.querySelector('small'),h:e.querySelector('.head')}));
 const ends=a=>Promise.all(a.map(q=>q.finished.catch(()=>{})));
 const FX={
