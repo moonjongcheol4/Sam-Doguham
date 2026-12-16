@@ -18,9 +18,9 @@ body.play #setup,body.end #setup{transform:translate(calc(-100% - 60px),-50%);vi
 .games button{display:flex;align-items:baseline;gap:10px;background:#fff;border:3px solid var(--line);border-radius:18px;padding:8px 14px;text-align:left;font-size:22px}
 .games small{font-size:15px;color:var(--sub)}
 .games [aria-pressed=true]{border-color:var(--hot);background:#FFF0EE}
-.seg{display:grid;grid-template-columns:repeat(4,1fr);background:#ECEEFA;border-radius:16px;padding:5px;margin-bottom:13px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:#ECEEFA;border-radius:16px;padding:5px;margin-bottom:13px}
 .seg.two{grid-template-columns:1fr 1fr}
-.seg button{border:0;background:none;border-radius:12px;padding:7px 2px;font-size:16px;color:var(--sub);word-break:keep-all}
+.seg button{border:0;background:none;border-radius:12px;padding:7px 2px;font-size:17px;color:var(--sub);word-break:keep-all}
 .seg [aria-pressed=true]{background:var(--ink);color:#fff}
 label{display:block;margin-bottom:11px}label>span,.cap{display:block;font-size:15.5px;color:var(--sub);margin-bottom:3px}
 input,textarea{width:100%;background:#fff;border:2px solid #B6BAD8;border-radius:14px;padding:6px 13px;font-size:20px}
@@ -51,8 +51,9 @@ body:not(.play) #fast,body.end #bar{display:none}
 <body>
 <canvas id="cv"></canvas>
 <form id="setup">
-  <div class="seg" id="mode"><button type="button" data-v="num">번호</button><button type="button" data-v="name">이름</button><button type="button" data-v="order">모둠 순서</button><button type="button" data-v="team">모둠 나누기</button></div>
+  <div class="seg" id="mode"><button type="button" data-v="pick">뽑기</button><button type="button" data-v="order">모둠 순서</button><button type="button" data-v="team">모둠 나누기</button></div>
   <div data-for="num name order" class="games" id="game"><button type="button" data-v="floor">바닥이 무너진다<small>빨간 판에 있으면 탈락!</small></button><button type="button" data-v="chairs">의자 뺏기<small>못 앉으면 탈락!</small></button><button type="button" data-v="race">구슬 경주<small>누가 먼저 도착할까?</small></button></div>
+  <div data-for="num name"><div class="cap">무엇으로 뽑을까요?</div><div class="seg two" id="kind"><button type="button" data-v="num">번호로</button><button type="button" data-v="name">이름으로</button></div></div>
   <div data-for="num team" class="pair"><label><span>우리 반 끝 번호</span><input id="last" type="number" min="2" max="60"></label><label><span>빠진 번호</span><input id="skip" placeholder="예: 7, 15"></label></div>
   <label data-for="name"><span>이름 (한 줄에 한 명)</span><textarea id="names" placeholder="김하늘&#10;이바다&#10;박가람"></textarea></label>
   <label data-for="order"><span>모둠 수</span><input id="groups" type="number" min="2" max="20"></label>
@@ -340,7 +341,8 @@ const person = () => cfg.mode === "num" || cfg.mode === "name";
 
 /* ── 설정 ── */
 function show(text) {
-  for (const k of ["game", "mode", "rule"]) for (const b of $(k).children) b.setAttribute("aria-pressed", b.dataset.v === cfg[k]);
+  if (person()) cfg.kind = cfg.mode;
+  for (const k of ["game", "mode", "rule", "kind"]) for (const b of $(k).children) b.setAttribute("aria-pressed", b.dataset.v === (k === "mode" && person() ? "pick" : cfg[k]));
   const [a, b] = $("rule").children; [a.textContent, b.textContent] = cfg.game === "race" ? ["먼저 도착한 사람", "꼴찌로 도착한 사람"] : ["마지막까지 남은 사람", cfg.game === "chairs" ? "먼저 탈락한 사람" : "먼저 떨어진 사람"];
   document.querySelectorAll("[data-for]").forEach(e => e.hidden = !e.dataset.for.split(" ").includes(cfg.mode));
   for (const k of ["last", "skip", "names", "groups", "teams", "count"]) $(k).value = cfg[k]; $("once").checked = cfg.once;
@@ -569,7 +571,7 @@ function frame(now) {
   if (!g) { if (!demo || demoKind !== play() + cfg.teams || demo.kind === "team" ? !demo || demoKind !== play() + cfg.teams || demo.end && demo.t - demo.end > 2 : (demo.kind === "race" ? demo.order.length > 12 : demo.gone.length > 9)) { demoKind = play() + cfg.teams; demo = make(14, rand() * 4294967296); cam.s = 0; bits = []; rings = []; } if (!calm) for (let i = 0; i < Math.round(dt * 240); i++) demo.step(1 / 240); demo.fx.length = 0; }
   update(dt); draw(dt); side(now);
 }
-for (const k of ["game", "mode", "rule"]) $(k).onclick = e => { const b = e.target.closest("button"); if (b) { read(); cfg[k] = b.dataset.v; read(); show(); } };
+for (const k of ["game", "mode", "rule", "kind"]) $(k).onclick = e => { const b = e.target.closest("button"); if (b) { read(); if (k === "kind") cfg.mode = cfg.kind = b.dataset.v; else cfg[k] = b.dataset.v === "pick" ? cfg.kind || "num" : b.dataset.v; read(); show(); } };
 $("setup").oninput = () => { read(); split(); };
 $("setup").onsubmit = e => { e.preventDefault(); start(); }; $("again").onclick = start; $("back").onclick = back;
 $("close").onclick = () => { window.close(); setTimeout(back, 250); };
