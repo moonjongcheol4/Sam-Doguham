@@ -476,7 +476,9 @@ function chairs(r) {
   for (const p of r.m.filter(p => !p.out || r.t - p.out < .7).sort((p, q) => p.y - q.y)) {
     const left = p.scared && !p.seat; if (p.out) { const k = (r.t - p.out) / .7; cx.save(); cx.translate(p.x + (p.x >= 0 ? 1 : -1) * k * R * 9, p.y - Math.sin(k * 3) * R * 4); cx.rotate(k * 9); cx.scale(1 - k * .6, 1 - k * .6); cx.translate(-p.x, -p.y); cx.globalAlpha = 1 - k * k; buddy(p, R, { scared: 1 }); cx.restore(); continue; }
     if (!p.seat) shade(p.x, p.y + R * .95, R * .7, R * .18); const z = p.z; p.z += (p.seat ? R * .2 : 0) + (star === p && over ? Math.abs(Math.sin(now / 130)) * R * .5 : 0); const x = p.x; if (left) p.x += Math.sin(r.t * 45) * 3; buddy(p, R * (p.seat ? .9 : 1), { scared: left, lx: r.phase === "music" ? Math.sign(-p.y) : 0 }); p.x = x; p.z = z;
-    if (left) { cx.strokeStyle = "#fff"; cx.lineWidth = R * .4; const d = R * .27, x = p.x + R * .8, y = p.y + R * .78; for (const c of ["#fff", "#E8261B"]) { cx.strokeStyle = c; cx.lineWidth = R * (c === "#fff" ? .44 : .25); cx.beginPath(); cx.moveTo(x - d, y - d); cx.lineTo(x + d, y + d); cx.moveTo(x + d, y - d); cx.lineTo(x - d, y + d); cx.stroke(); } }
+  }
+  for (const p of r.m) {   // X 표시는 맨 위에
+    if (p.scared && !p.seat && !p.out) { const d = R * .27, x = p.x + R * .8, y = p.y + R * .78; for (const c of ["#fff", "#E8261B"]) { cx.strokeStyle = c; cx.lineWidth = R * (c === "#fff" ? .44 : .25); cx.beginPath(); cx.moveTo(x - d, y - d); cx.lineTo(x + d, y + d); cx.moveTo(x + d, y - d); cx.lineTo(x - d, y + d); cx.stroke(); } }
   }
 }
 function race(r, seen, top, bot, on) {
