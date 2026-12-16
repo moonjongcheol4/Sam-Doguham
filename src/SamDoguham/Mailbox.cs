@@ -18,7 +18,7 @@ namespace SamDoguham
     public class Mailbox
     {
         /// <summary>우체통 주소. 비어 있으면 '폰 출결과 잇기'가 보이지 않는다.</summary>
-        public static string Host = "";
+        public static string Host = "hangyeol-29f7d-default-rtdb.asia-southeast1.firebasedatabase.app";
 
         private static readonly HttpClient Http = MakeClient();
         internal static string Scheme = "https://";   // 시험할 때만 바꾼다
