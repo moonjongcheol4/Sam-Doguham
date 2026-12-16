@@ -59,7 +59,7 @@ namespace SamDoguham
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); };
             _page = new HelpPage(GoTo);
 
-            string text = Saved(tool.Id);
+            string id = PageOf(tool.Id), text = Saved(id);
             Render(text ?? "# " + tool.Label() + "\n설명서를 불러오는 중이에요…");
             _scroll.Controls.Add(_page);
             Controls.Add(_scroll);   // 다 만든 다음에 붙여야 한 번에 나타난다
@@ -67,12 +67,12 @@ namespace SamDoguham
             {
                 string fresh = null;
                 bool offline = false;
-                try { fresh = await GitHub.FetchHelpAsync(tool.Id); }
+                try { fresh = await GitHub.FetchHelpAsync(id); }
                 catch (Exception) { offline = true; }
                 if (IsDisposed) return;
                 if (fresh != null)
                 {
-                    try { Directory.CreateDirectory(Folder); File.WriteAllText(CachePath(tool.Id), fresh, new UTF8Encoding(false)); } catch (Exception) { }
+                    try { Directory.CreateDirectory(Folder); File.WriteAllText(CachePath(id), fresh, new UTF8Encoding(false)); } catch (Exception) { }
                     Render(fresh);
                 }
                 else if (text == null)
@@ -87,6 +87,8 @@ namespace SamDoguham
         // ── 설명서 찾기 ─────────────────────────────────────────
 
         private static readonly string Folder = Path.Combine(Store.Root, "Help");
+        /// <summary>출석은 1.2.0에서 쓰는 방법이 통째로 바뀌었다. 예전 한결이 보는 attendance.md와 섞이지 않게 파일을 나눈다.</summary>
+        private static string PageOf(string id) => id == "attendance" ? "attendance-2" : id;
         private static string CachePath(string id) => Path.Combine(Folder, id + ".md");
 
         /// <summary>마지막으로 받은 설명서 → exe 안의 설명서 → 없으면 null</summary>
