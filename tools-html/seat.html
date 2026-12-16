@@ -124,6 +124,11 @@ textarea{width:100%;min-height:min(420px,56vh);padding:12px;border:2px solid #B6
 #show{display:flex;flex-direction:column;align-items:center;padding:12px 16px;gap:8px}#veil{display:grid;place-items:center;padding:16px;background:#25264A}
 #show h1{font-size:clamp(24px,3.2vw,44px)}#show .front{font-size:clamp(16px,1.7vw,26px);margin-bottom:8px}
 #show .top{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#show{--cut:250px;--side:32px}#showRoom{container-type:size}
+#show .desk i{left:2.5%;right:2.5%;top:33%;bottom:7%;border-radius:.42em;box-shadow:0 .16em 0 var(--wood)}#show .desk.to i{box-shadow:0 .16em 0 #1E9A4C}
+#show .head{height:60%;width:auto;left:50%;top:10%;translate:-50%;border-width:max(1.5px,.07em)}#show .head small{font-size:var(--n);inset:8% 112% auto auto;background:var(--ink);color:#fff;border-radius:.5em;padding:.12em .4em;min-width:1.7em}#show .head u{border-width:max(1px,.05em)}
+@media(min-width:880px){#show{--cut:150px;--side:24px;padding:10px 12px;gap:4px}#show.flip2{--cut:210px}#show .front{width:26%;padding:5px}#show:not(.flip2) .front{margin-top:-50px;margin-bottom:10px;position:relative}#show .front{font-size:22px}#show .acts button{min-height:46px;font-size:19px;padding:4px 18px}#show .acts #sdraw{font-size:27px;padding:3px 44px}}
+@media(max-height:500px) and (max-width:1000px){#show{--cut:106px;--side:16px;padding:5px 8px;gap:2px}#show.flip2{--cut:140px}#show h1{display:none}#show .top{justify-content:flex-end}#show .top button,#show .acts button{min-height:40px;font-size:15px;padding:2px 12px}#show .acts #sdraw{font-size:20px;padding:2px 30px}#show .front{font-size:15px;width:26%;padding:3px;margin:3px auto}#show:not(.flip2) .front{margin:-36px auto 8px 0;position:relative}}
 #show .slot{pointer-events:none;z-index:0}#show .slot i{background:#ffffff3d}#show button{border-color:transparent}#show .top button{padding:4px 12px}
 .acts{display:flex;gap:12px;align-items:center;justify-content:center;width:100%}.acts button{font-size:20px;padding:8px 18px;min-height:54px}.acts #sdraw{font-size:32px;padding:6px 44px;border-radius:22px;background:var(--hot)}
 #showWrap{margin:auto}
@@ -191,10 +196,11 @@ function box(){if(!S.desks.length)return{x:0,y:0,w:GW,h:6};const X=S.desks.map(d
 function paint(el,teacher,big){
  const b=box(),bad=new Set(teacher?viol(S.seat).flatMap(p=>p.slice(0,2)):[]);el.style.aspectRatio=b.w+'/'+b.h;
  if(el.id=='setRoom')el.style.width=innerWidth>=880?`min(100%,calc((100dvh - 235px)*${b.w/b.h}))`:'';
- if(big)el.style.width=`min(calc(100vw - 32px),calc((100dvh - 215px)*${b.w/b.h}))`;
+ // 학생과 보는 화면: 책상을 정사각형으로 두지 않고 화면에 꽉 차게 늘려서 이름을 크게 쓴다
+ if(big){const R=b.w/b.h;el.style.aspectRatio='auto';el.style.width=`min(100vw - var(--side),(100dvh - var(--cut))*${R*1.9})`;el.style.height=`min(100dvh - var(--cut),(100vw - var(--side))*${1.15/R})`}
  el.innerHTML=S.desks.map(d=>{const id=S.seat[d.i],n=id?nm(id):'';let x=d.x-b.x,y=d.y-b.y;if(S.flip){x=b.w-x-2;y=b.h-y-2}
-  const f=200/b.w*(n.length>3?.8/n.length:.265);
-  return`<div class="desk${id?'':' empty'}${bad.has(id)?' bad':''}" data-d="${d.i}" style="left:${x/b.w*100}%;top:${y/b.h*100}%;width:${200/b.w}%;height:${200/b.h}%;font-size:${f}cqw">${id?`<s class="head" style="--c:${col(id)};--t:-${id*1.7%5}s;--ex:${id%2?60:40}%"><u></u><u></u><small>${id}</small></s>`:''}<i><b>${esc(n)}</b>${teacher&&S.lock.includes(d.i)?LOCK:''}</i></div>`}).join('');
+  const f=big?`min(${200/b.w*.86/Math.max(3,n.length)}cqw,${200/b.h*.43}cqh)`:200/b.w*(n.length>3?.8/n.length:.265)+'cqw';
+  return`<div class="desk${id?'':' empty'}${bad.has(id)?' bad':''}" data-d="${d.i}" style="left:${x/b.w*100}%;top:${y/b.h*100}%;width:${200/b.w}%;height:${200/b.h}%;font-size:${f}${big?`;--n:min(${200/b.h*.17}cqh,${200/b.w*.15}cqw)`:''}">${id?`<s class="head" style="--c:${col(id)};--t:-${id*1.7%5}s;--ex:${id%2?60:40}%"><u></u><u></u><small>${id}</small></s>`:''}<i><b>${esc(n)}</b>${teacher&&S.lock.includes(d.i)?LOCK:''}</i></div>`}).join('');
  el.parentNode.classList.toggle('flip',S.flip)}
 function paintEdit(){const el=$('#editRoom');el.style.aspectRatio=GW+'/'+GH;el.style.width=innerWidth>=880?`min(100%,calc((100dvh - 220px)*${GW/GH}))`:'';el.style.backgroundSize=100/GW+'% '+100/GH+'%';
  el.innerHTML=S.desks.map(d=>`<div class="desk" data-d="${d.i}" style="left:${d.x/GW*100}%;top:${d.y/GH*100}%;width:${200/GW}%;height:${200/GH}%"><i></i></div>`).join('')}
@@ -203,7 +209,7 @@ function render(){
  $$('#nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==tab));
  const prep=mode=='prep',shown=prep&&!veil;$('#show').hidden=prep;$('#veil').hidden=!(prep&&veil);$('#prep').hidden=!shown;
  for(const[k,p]of[['edit','#pEdit'],['rule','#pRule'],['list','#pList'],['check','#pCheck'],['print','#pPrint']])$(p).hidden=tab!=k;
- if(!prep)paint($('#showRoom'),false,true);if(shown&&tab=='check')paint($('#setRoom'),true);else $('#setRoom').innerHTML='';paintEdit();
+ $('#show').classList.toggle('flip2',S.flip);if(!prep)paint($('#showRoom'),false,true);if(shown&&tab=='check')paint($('#setRoom'),true);else $('#setRoom').innerHTML='';paintEdit();
  const v=viol(S.seat),f=frontBad(S.seat),seated=new Set(Object.keys(byStu(S.seat)).map(Number)),out=S.roster.filter(r=>!seated.has(r.id));
  $$('.tray').forEach(t=>t.textContent=out.length?`아직 자리가 없는 학생 ${out.length}명: ${out.map(r=>r.name).join(', ')}`:'');
  $('#check').innerHTML=(v.length?`<b style="color:#C2281C">정한 것보다 가까운 쌍: ${v.map(p=>esc(nm(p[0])+'–'+nm(p[1]))).join(', ')}</b>`:`떨어뜨리기 ${S.forb.length}쌍 모두 잘 떨어져 있어요.`)+'<br>'+(f.length?`앞 두 줄에 못 앉은 학생: ${f.map(i=>esc(nm(i))).join(', ')}`:`앞자리 ${S.front.length}명도 앞 두 줄에 있어요.`);
@@ -257,7 +263,7 @@ function seatDrag(el,teacher){el.addEventListener('pointerdown',e=>{const k=e.ta
  const from=+k.dataset.d,sx=e.clientX,sy=e.clientY,r=k.getBoundingClientRect(),id=e.pointerId;let fly,to=null;
  const E=el.getBoundingClientRect(),cells=[...el.children].map(c=>({c,d:+c.dataset.d,x:E.left+c.offsetLeft+c.offsetWidth/2,y:E.top+c.offsetTop+c.offsetHeight/2,w:c.offsetWidth}));
  const mv=v=>{if(v.pointerId!=id)return;const dx=v.clientX-sx,dy=v.clientY-sy;
-  if(!fly){if(!S.seat[from]||Math.hypot(dx,dy)<6)return;fly=k.cloneNode(true);fly.className='desk fly';Object.assign(fly.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',fontSize:getComputedStyle(k).fontSize});document.body.append(fly);k.classList.add('from')}
+  if(!fly){if(!S.seat[from]||Math.hypot(dx,dy)<6)return;fly=k.cloneNode(true);fly.className='desk fly';Object.assign(fly.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',fontSize:getComputedStyle(k).fontSize});(k.closest('#show')||document.body).append(fly);const sm=k.querySelector('small');if(sm)fly.style.setProperty('--n',getComputedStyle(sm).fontSize);k.classList.add('from')}
   fly.style.transform=`translate(${dx}px,${dy}px) scale(1.08)`;
   let b=null,bd=1e9;for(const c of cells){const q=Math.hypot(c.x-v.clientX,c.y-v.clientY);if(q<bd){bd=q;b=c}}
   const n=b&&bd<b.w&&b.d!=from?b:null;if((n&&n.d)!==(to&&to.d)){if(to)to.c.classList.remove('to','risk');to=n;if(to){to.c.classList.add('to');if(teacher&&viol(swap(from,to.d)).length>viol(S.seat).length)to.c.classList.add('risk')}}};
