@@ -71,7 +71,7 @@ namespace SamDoguham
 
             _list = new MemoList(book, Keep) { Dock = DockStyle.Fill };
 
-            _title = new MemoTitle(this, () => Fold(!_book.Folded), Close, at => MoreMenu().Show(_title, at)) { Dock = DockStyle.Top, Height = Px(32) };
+            _title = new MemoTitle(this, () => Fold(!_book.Folded), Close, at => MoreMenu().Show(_title, at), () => _showMain()) { Dock = DockStyle.Top, Height = Px(32) };
             _body.Controls.Add(_list);
             _body.Controls.Add(_hint);
             _body.Controls.Add(top);
@@ -104,7 +104,7 @@ namespace SamDoguham
             if (fold)
             {
                 MinimumSize = Size.Empty;
-                int bar = _title.Height + Padding.Vertical, w = Math.Min(Width, Px(250));
+                int bar = _title.Height + Padding.Vertical, w = Math.Min(Width, Px(285));
                 // 접어도 오른쪽 위 단추가 그 자리에 있게 오른쪽을 맞춘다
                 Bounds = new Rectangle(Right - w, Top + (_lifted ?? 0), w, bar);
                 _lifted = null;
@@ -216,8 +216,6 @@ namespace SamDoguham
         private ContextMenuStrip MoreMenu()
         {
             var m = Theme.NewMenu();
-            m.Items.Add("한결 열기", null, (s, e) => _showMain());
-            m.Items.Add(new ToolStripSeparator());
             m.Items.Add((_book.OnTop ? "✓ " : "") + "항상 맨 위에 두기", null, (s, e) => { _book.OnTop = TopMost = !_book.OnTop; Keep(); });
             m.Items.Add("방금 지운 메모 되살리기", null, (s, e) => _list.Undo()).Enabled = _list.CanUndo;
             m.Items.Add(new ToolStripSeparator());
@@ -252,16 +250,16 @@ namespace SamDoguham
     public class MemoTitle : Control
     {
         private readonly MemoForm _form;
-        private readonly Action _fold, _close;
+        private readonly Action _fold, _close, _home;
         private readonly Action<Point> _more;
         private Point? _from;
         private Point _start;
         private bool _moved;
         private int _hot, _left, _foldedAt;
 
-        public MemoTitle(MemoForm form, Action fold, Action close, Action<Point> more)
+        public MemoTitle(MemoForm form, Action fold, Action close, Action<Point> more, Action home)
         {
-            _form = form; _fold = fold; _close = close; _more = more;
+            _form = form; _fold = fold; _close = close; _more = more; _home = home;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             BackColor = MemoList.Paper;
         }
@@ -272,7 +270,8 @@ namespace SamDoguham
         private Rectangle CloseBox => new Rectangle(Width - Height, 0, Height, Height);
         private Rectangle FoldBox => new Rectangle(Width - Height * 2, 0, Height, Height);
         private Rectangle MoreBox => new Rectangle(Width - Height * 3, 0, Height, Height);
-        private int Over(Point p) => MoreBox.Contains(p) ? 3 : CloseBox.Contains(p) ? 2 : FoldBox.Contains(p) ? 1 : 0;
+        private Rectangle HomeBox => new Rectangle(MoreBox.X - Height * 52 / 32, Height * 5 / 32, Height * 50 / 32, Height - Height * 10 / 32);   // [한결]: 접어 두어도 보인다
+        private int Over(Point p) => HomeBox.Contains(p) ? 4 : MoreBox.Contains(p) ? 3 : CloseBox.Contains(p) ? 2 : FoldBox.Contains(p) ? 1 : 0;
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
@@ -303,7 +302,8 @@ namespace SamDoguham
             _from = null;
             if (held && _moved) { _form.Moved(); return; }
             int over = Over(e.Location);
-            if (over == 3) _more(new Point(MoreBox.Left, Height));
+            if (over == 4) _home();
+            else if (over == 3) _more(new Point(MoreBox.Left, Height));
             else if (over == 2) _close();
             else if (over == 1) { _foldedAt = Environment.TickCount; _fold(); }
             else if (held && _form.Folded) { _foldedAt = Environment.TickCount; _fold(); }
@@ -334,6 +334,10 @@ namespace SamDoguham
                 using (var b = new SolidBrush(MemoList.Check)) g.FillPath(b, path);
                 Theme.DrawLabel(g, n, 9.5f, true, chip, Color.White, DeviceDpi);
             }
+            using (var path = Theme.Rounded(HomeBox, 7 * u))
+            using (var b = new SolidBrush(_hot == 4 ? Theme.Hex("#FFDF80") : MemoList.Field))
+            using (var p = new Pen(MemoList.Line, 1.2f * u)) { g.FillPath(b, path); g.DrawPath(p, path); }
+            Theme.DrawLabel(g, "한결", 10, true, HomeBox, MemoList.Ink, DeviceDpi);
             foreach (var (box, id) in new[] { (MoreBox, 3), (FoldBox, 1), (CloseBox, 2) })
                 if (_hot == id)
                 {
