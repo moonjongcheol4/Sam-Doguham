@@ -330,23 +330,17 @@ namespace SamDoguham
             settings.Click += (s, e) => ShowSettings();
             var help = Theme.FlatButton("도움말");
             help.Click += (s, e) => ShowHelp();
-            var memo = Theme.FlatButton("메모");
+            var memo = Theme.FlatButton("메모장");
             memo.Click += (s, e) => ShowMemo();
-            var timer = Theme.FlatButton("타이머");
-            timer.Click += (s, e) => ShowTimer();
-            var pick = Theme.FlatButton("뽑기");
-            pick.Click += (s, e) => ShowPick();
-            _tips.SetToolTip(memo, "떠 있는 메모 창");
-            _tips.SetToolTip(timer, "수업 타이머");
-            _tips.SetToolTip(pick, "번호·이름·모둠 뽑기 놀이");
+            _tips.SetToolTip(memo, "떠 있는 메모장 열기");
             // 빨간 숫자는 [새로 확인]의 오른쪽 위 모서리에 걸친다. 단추 줄 위쪽에 그만큼 자리를 둔다.
             int above = Px(6);
             buttons.Padding = Padding.Empty;
-            foreach (var b in new[] { memo, timer, pick, _editButton, settings, help }) b.Margin = new Padding(b.Margin.Left, above, 0, 0);
+            foreach (var b in new[] { memo, _editButton, settings, help }) b.Margin = new Padding(b.Margin.Left, above, 0, 0);
             var refresh = new BadgedButton(_refreshButton, _badge, above, Px(8));
-            refresh.Margin = new Padding(refresh.Margin.Left + Px(14), refresh.Margin.Top, refresh.Margin.Right, refresh.Margin.Bottom);   // 수업·메모 단추와 사이 띄우기
+            refresh.Margin = new Padding(refresh.Margin.Left + Px(14), refresh.Margin.Top, refresh.Margin.Right, refresh.Margin.Bottom);   // 메모장 단추와 사이 띄우기
             _badge.Click += (s, e) => UpdateMenu().Show(_badge, new Point(0, _badge.Height + Px(2)));
-            buttons.Controls.AddRange(new Control[] { memo, timer, pick, refresh, _editButton, settings, help });
+            buttons.Controls.AddRange(new Control[] { memo, refresh, _editButton, settings, help });
             header.Controls.Add(buttons);
             // 이름 오른쪽에 작은 설명. 나중에 넣은 것이 왼쪽 끝에 붙으므로 설명을 먼저 넣는다.
             var slogan = new SmoothLabel { Text = Slogan, AutoSize = true, Font = Theme.Body(10.5f), ForeColor = Theme.SubText, Dock = DockStyle.Left, Padding = new Padding(Px(6), Px(13), 0, 0) };
@@ -531,11 +525,24 @@ namespace SamDoguham
             area.AutoScrollPosition = new Point(-scrolled.X, -scrolled.Y);
         }
 
+        /// <summary>
+        /// 한결 안에 들어 있는 도구. tools.json에 넣으면 예전 한결이 못 알아보므로 여기에 적는다.
+        /// 다른 도구와 똑같이 옮기고, 숨기고, 이름을 바꿀 수 있다.
+        /// </summary>
+        private static readonly ToolSpec[] Inside =
+        {
+            new ToolSpec { Id = "timer", Name = "타이머", Desc = "수업 시간 재기", Tab = "lesson", Kind = "inside", Color = "#2F6FB5", Icon = "T:타" },
+            new ToolSpec { Id = "pick", Name = "뽑기", Desc = "번호·이름·모둠 뽑기", Tab = "lesson", Kind = "inside", Color = "#D8503F", Icon = "T:뽑" }
+        };
+
+        private List<ToolSpec> AllTools() => Inside.Concat(_catalog.Tools.Where(t => Inside.All(x => x.Id != t.Id))).ToList();
+
         /// <summary>내 순서 설정을 반영한 공식 도구 목록</summary>
         private List<ToolSpec> OrderedTools()
         {
-            var byId = _catalog.Tools.ToDictionary(t => t.Id);
-            return _settings.Order.Concat(_catalog.Tools.Select(t => t.Id))
+            var all = AllTools();
+            var byId = all.ToDictionary(t => t.Id);
+            return _settings.Order.Concat(all.Select(t => t.Id))
                 .Where(byId.ContainsKey).Distinct().Select(id => byId[id]).ToList();
         }
 
@@ -676,7 +683,7 @@ namespace SamDoguham
             if (key == at) return;
             if (key.StartsWith("tool:"))
             {
-                var tool = _catalog.Tools.FirstOrDefault(x => "tool:" + x.Id == key);
+                var tool = AllTools().FirstOrDefault(x => "tool:" + x.Id == key);
                 if (tool == null) return;
                 bool sameTab = TabOf(tool) == tabId;
                 if (tool.Tab == tabId) _settings.TabOf.Remove(tool.Id); else _settings.TabOf[tool.Id] = tabId;
@@ -765,6 +772,7 @@ namespace SamDoguham
         private void DescribeTile(Tile tile, ToolSpec t)
         {
             tile.Caption = t.Desc ?? "";
+            if (t.Kind == "inside") { tile.Status = ""; return; }
             if (t.Kind == "soon") { tile.Status = "준비 중"; tile.Faded = true; return; }
             if (t.Kind == "web")
             {
@@ -912,6 +920,8 @@ namespace SamDoguham
 
         private async Task ActivateToolAsync(ToolSpec t)
         {
+            if (t.Id == "timer" && t.Kind == "inside") { ShowTimer(); return; }
+            if (t.Id == "pick" && t.Kind == "inside") { ShowPick(); return; }
             if (t.Kind == "soon") { Note($"'{t.Label()}'은(는) 아직 준비 중이에요."); return; }
             if (t.Kind == "web")
             {
@@ -1214,7 +1224,7 @@ namespace SamDoguham
             int a = order.IndexOf(t), b = order.IndexOf(same[j]);
             var tmp = order[a]; order[a] = order[b]; order[b] = tmp;
             // 지금 목록에 없는 도구의 순서 기록도 버리지 않는다
-            var known = new HashSet<string>(_catalog.Tools.Select(x => x.Id));
+            var known = new HashSet<string>(AllTools().Select(x => x.Id));
             _settings.Order = order.Select(x => x.Id).Concat(_settings.Order.Where(id => !known.Contains(id))).ToList();
             SaveSettings();
         }
@@ -1480,7 +1490,7 @@ namespace SamDoguham
         {
             if (_memo == null)
             {
-                _memo = new MemoForm(_memos, ShowMain, ShowTimer, ShowPick) { Icon = Icon };
+                _memo = new MemoForm(_memos, ShowMain) { Icon = Icon };
                 _memo.FormClosed += (s, e) =>
                 {
                     _memo = null;

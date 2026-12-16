@@ -21,16 +21,18 @@ namespace SamDoguham
         private readonly MemoTitle _title;
         private readonly Panel _body = new Panel { Dock = DockStyle.Fill };
         private readonly Timer _later = new Timer { Interval = 700 };
+        private readonly Action _showMain;
         private bool _warned;
         private int? _lifted;   // 화면 아래에서 펴느라 위로 올라간 만큼 (다시 접으면 제자리로)
 
         public const string Hint = "엔터: 저장   ·   Shift+엔터: 줄 바꿈";
         private const int Edge = 5;   // 창 가장자리에서 크기를 바꾸는 두께
 
-        public MemoForm(MemoBook book, Action showMain, Action showTimer, Action showPick)
+        public MemoForm(MemoBook book, Action showMain)
         {
             _book = book;
-            Text = "메모";
+            _showMain = showMain;
+            Text = "메모장";
             Font = Theme.Body(10);
             BackColor = MemoList.Paper;
             ForeColor = MemoList.Ink;
@@ -69,30 +71,10 @@ namespace SamDoguham
 
             _list = new MemoList(book, Keep) { Dock = DockStyle.Fill };
 
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = Px(44), WrapContents = false, Padding = new Padding(Px(4), Px(8), 0, 0) };
-            Button Key(string text, Action click)
-            {
-                var b = Theme.FlatButton(text);
-                b.BackColor = MemoList.Field;
-                b.ForeColor = MemoList.Ink;
-                b.Padding = new Padding(Px(4), Px(3), Px(4), Px(2));
-                b.FlatAppearance.BorderColor = MemoList.Line;
-                b.FlatAppearance.MouseOverBackColor = Theme.Hex("#FFE28A");
-                b.Click += (s, e) => click();
-                bar.Controls.Add(b);
-                return b;
-            }
-            Key("타이머", showTimer);
-            Key("뽑기", showPick);
-            Key("한결", showMain);
-            Button more = null;
-            more = Key("더보기", () => MoreMenu().Show(more, new Point(0, 0), ToolStripDropDownDirection.AboveRight));
-
-            _title = new MemoTitle(this, () => Fold(!_book.Folded), Close) { Dock = DockStyle.Top, Height = Px(32) };
+            _title = new MemoTitle(this, () => Fold(!_book.Folded), Close, at => MoreMenu().Show(_title, at)) { Dock = DockStyle.Top, Height = Px(32) };
             _body.Controls.Add(_list);
             _body.Controls.Add(_hint);
             _body.Controls.Add(top);
-            _body.Controls.Add(bar);
             Controls.Add(_body);
             Controls.Add(_title);
 
@@ -122,7 +104,7 @@ namespace SamDoguham
             if (fold)
             {
                 MinimumSize = Size.Empty;
-                int bar = _title.Height + Padding.Vertical, w = Math.Min(Width, Px(220));
+                int bar = _title.Height + Padding.Vertical, w = Math.Min(Width, Px(250));
                 // 접어도 오른쪽 위 단추가 그 자리에 있게 오른쪽을 맞춘다
                 Bounds = new Rectangle(Right - w, Top + (_lifted ?? 0), w, bar);
                 _lifted = null;
@@ -234,6 +216,8 @@ namespace SamDoguham
         private ContextMenuStrip MoreMenu()
         {
             var m = Theme.NewMenu();
+            m.Items.Add("한결 열기", null, (s, e) => _showMain());
+            m.Items.Add(new ToolStripSeparator());
             m.Items.Add((_book.OnTop ? "✓ " : "") + "항상 맨 위에 두기", null, (s, e) => { _book.OnTop = TopMost = !_book.OnTop; Keep(); });
             m.Items.Add("방금 지운 메모 되살리기", null, (s, e) => _list.Undo()).Enabled = _list.CanUndo;
             m.Items.Add(new ToolStripSeparator());
@@ -269,14 +253,15 @@ namespace SamDoguham
     {
         private readonly MemoForm _form;
         private readonly Action _fold, _close;
+        private readonly Action<Point> _more;
         private Point? _from;
         private Point _start;
         private bool _moved;
         private int _hot, _left, _foldedAt;
 
-        public MemoTitle(MemoForm form, Action fold, Action close)
+        public MemoTitle(MemoForm form, Action fold, Action close, Action<Point> more)
         {
-            _form = form; _fold = fold; _close = close;
+            _form = form; _fold = fold; _close = close; _more = more;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             BackColor = MemoList.Paper;
         }
@@ -286,7 +271,8 @@ namespace SamDoguham
 
         private Rectangle CloseBox => new Rectangle(Width - Height, 0, Height, Height);
         private Rectangle FoldBox => new Rectangle(Width - Height * 2, 0, Height, Height);
-        private int Over(Point p) => CloseBox.Contains(p) ? 2 : FoldBox.Contains(p) ? 1 : 0;
+        private Rectangle MoreBox => new Rectangle(Width - Height * 3, 0, Height, Height);
+        private int Over(Point p) => MoreBox.Contains(p) ? 3 : CloseBox.Contains(p) ? 2 : FoldBox.Contains(p) ? 1 : 0;
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
@@ -317,7 +303,8 @@ namespace SamDoguham
             _from = null;
             if (held && _moved) { _form.Moved(); return; }
             int over = Over(e.Location);
-            if (over == 2) _close();
+            if (over == 3) _more(new Point(MoreBox.Left, Height));
+            else if (over == 2) _close();
             else if (over == 1) { _foldedAt = Environment.TickCount; _fold(); }
             else if (held && _form.Folded) { _foldedAt = Environment.TickCount; _fold(); }
         }
@@ -336,8 +323,8 @@ namespace SamDoguham
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             float h = Height, u = h / 32f;
-            float name = Theme.DrawLabel(null, "메모", 12, true, RectangleF.Empty, MemoList.Ink, DeviceDpi);
-            Theme.DrawLabel(g, "메모", 12, true, new RectangleF(10 * u, 0, name, h), MemoList.Ink, DeviceDpi);
+            float name = Theme.DrawLabel(null, "메모장", 12, true, RectangleF.Empty, MemoList.Ink, DeviceDpi);
+            Theme.DrawLabel(g, "메모장", 12, true, new RectangleF(10 * u, 0, name, h), MemoList.Ink, DeviceDpi);
             if (_left > 0)
             {
                 string n = $"할 일 {_left}";
@@ -347,7 +334,7 @@ namespace SamDoguham
                 using (var b = new SolidBrush(MemoList.Check)) g.FillPath(b, path);
                 Theme.DrawLabel(g, n, 9.5f, true, chip, Color.White, DeviceDpi);
             }
-            foreach (var (box, id) in new[] { (FoldBox, 1), (CloseBox, 2) })
+            foreach (var (box, id) in new[] { (MoreBox, 3), (FoldBox, 1), (CloseBox, 2) })
                 if (_hot == id)
                 {
                     var r = new RectangleF(box.X + 3 * u, 3 * u, h - 6 * u, h - 6 * u);
@@ -361,6 +348,8 @@ namespace SamDoguham
                 cx = CloseBox.X + h / 2;
                 g.DrawLine(p, cx - 4.5f * u, cy - 4.5f * u, cx + 4.5f * u, cy + 4.5f * u);
                 g.DrawLine(p, cx + 4.5f * u, cy - 4.5f * u, cx - 4.5f * u, cy + 4.5f * u);
+                using (var b = new SolidBrush(MemoList.Ink))   // 더보기: 점 세 개
+                    for (int i = -1; i <= 1; i++) g.FillEllipse(b, MoreBox.X + h / 2 + i * 6 * u - 1.8f * u, h / 2 - 1.8f * u, 3.6f * u, 3.6f * u);
             }
         }
     }
