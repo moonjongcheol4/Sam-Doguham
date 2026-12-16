@@ -15,7 +15,7 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 #setup{position:fixed;left:24px;top:50%;transform:translateY(-50%);width:410px;max-height:calc(100vh - 24px);overflow:auto;background:#fff;border-radius:26px;padding:20px 22px;transition:transform .35s cubic-bezier(.5,0,.8,.4)}
 body.play #setup,body.end #setup{transform:translate(calc(-100% - 60px),-50%);visibility:hidden;transition:transform .35s cubic-bezier(.5,0,.8,.4),visibility 0s .35s}
 .games{display:grid;gap:8px;margin-bottom:14px}
-.games button{display:flex;align-items:baseline;gap:10px;background:#fff;border:3px solid var(--line);border-radius:18px;padding:8px 14px;text-align:left;font-size:22px}
+.games button{display:flex;align-items:baseline;gap:10px;background:#fff;border:3px solid var(--line);border-radius:18px;padding:5px 14px;text-align:left;font-size:21px}
 .games small{font-size:15px;color:var(--sub)}
 .games [aria-pressed=true]{border-color:var(--hot);background:#FFF0EE}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);background:#ECEEFA;border-radius:16px;padding:5px;margin-bottom:13px}
@@ -24,9 +24,10 @@ body.play #setup,body.end #setup{transform:translate(calc(-100% - 60px),-50%);vi
 .seg [aria-pressed=true]{background:var(--ink);color:#fff}
 label{display:block;margin-bottom:11px}label>span,.cap{display:block;font-size:15.5px;color:var(--sub);margin-bottom:3px}
 input,textarea{width:100%;background:#fff;border:2px solid #B6BAD8;border-radius:14px;padding:6px 13px;font-size:20px}
-textarea{height:108px;resize:vertical}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+textarea{height:84px;resize:vertical}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .chk{display:flex;gap:9px;align-items:center}.chk input{width:22px;height:22px;accent-color:var(--hot)}
-#go{width:100%;border:0;border-radius:20px;background:var(--hot);color:#fff;font-size:30px;padding:9px;text-shadow:0 2px 0 rgba(150,20,10,.35)}#go:hover{background:#E9463A}
+.chk.low{align-self:end;min-height:44px;font-size:16px;line-height:1.2;word-break:keep-all}.chk.low input{flex:none}
+#go{position:sticky;bottom:0;width:100%;border:0;border-radius:20px;background:var(--hot);color:#fff;font-size:30px;padding:9px;text-shadow:0 2px 0 rgba(150,20,10,.35)}#go:hover{background:#E9463A}
 #split{margin:0 0 14px;background:#FFF0EE;border-radius:14px;padding:8px 14px;font-size:19px}
 #end.team{background:none;place-items:end center;padding-bottom:16px}#end.team h2,#end.team #win,#end.team #list{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}#end.team .acts button{background:var(--ink)}#end.team .acts button:first-child{background:var(--hot);color:#fff}
 body.play.team #side{display:none!important}
@@ -53,15 +54,14 @@ body:not(.play) #fast,body.end #bar{display:none}
 <form id="setup">
   <div class="seg" id="mode"><button type="button" data-v="pick">뽑기</button><button type="button" data-v="order">모둠 순서</button><button type="button" data-v="team">모둠 나누기</button></div>
   <div data-for="num name order" class="games" id="game"><button type="button" data-v="floor">바닥이 무너진다<small>빨간 판에 있으면 탈락!</small></button><button type="button" data-v="chairs">의자 뺏기<small>못 앉으면 탈락!</small></button><button type="button" data-v="race">구슬 경주<small>누가 먼저 도착할까?</small></button></div>
-  <div data-for="num name"><div class="cap">무엇으로 뽑을까요?</div><div class="seg two" id="kind"><button type="button" data-v="num">번호로</button><button type="button" data-v="name">이름으로</button></div></div>
+  <div data-for="num name"><div class="seg two" id="kind"><button type="button" data-v="num">번호로</button><button type="button" data-v="name">이름으로</button></div></div>
   <div data-for="num team" class="pair"><label><span>우리 반 끝 번호</span><input id="last" type="number" min="2" max="60"></label><label><span>빠진 번호</span><input id="skip" placeholder="예: 7, 15"></label></div>
   <label data-for="name"><span>이름 (한 줄에 한 명)</span><textarea id="names" placeholder="김하늘&#10;이바다&#10;박가람"></textarea></label>
   <label data-for="order"><span>모둠 수</span><input id="groups" type="number" min="2" max="20"></label>
   <label data-for="team"><span>몇 모둠으로 나눌까요?</span><input id="teams" type="number" min="2" max="15"></label>
   <p data-for="team" id="split"></p>
   <div data-for="num name"><div class="cap">누가 뽑히나요?</div><div class="seg two" id="rule"><button type="button" data-v="first"></button><button type="button" data-v="last"></button></div>
-    <label><span>몇 명 뽑을까요?</span><input id="count" type="number" min="1" max="30"></label>
-    <label class="chk"><input id="once" type="checkbox">뽑힌 사람은 다음에 빼기</label></div>
+    <div class="pair"><label><span>몇 명 뽑을까요?</span><input id="count" type="number" min="1" max="30"></label><label class="chk low"><input id="once" type="checkbox">뽑힌 사람은 다음에 빼기</label></div></div>
   <button id="go">시작!</button><p id="msg" role="status"></p>
 </form>
 <div id="bar"><button type="button" id="fast">2배 빠르게</button><button type="button" id="mute">소리 끄기</button><button type="button" id="full">전체 화면</button></div>
