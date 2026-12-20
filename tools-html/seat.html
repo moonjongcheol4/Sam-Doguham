@@ -16,6 +16,8 @@ h1,h2{margin:0;line-height:1.2}h2{font-size:21px}p{margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .note{color:var(--sub);font-size:16px}
 .cloud{position:fixed;z-index:-1;width:170px;height:56px;border-radius:60px;background:#ACDDF9}.cloud::before{content:"";position:absolute;left:42px;bottom:8px;width:88px;height:88px;border-radius:50%;background:inherit}
+button{transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .15s}
+button:active:not(:disabled){transform:scale(.96);transition-duration:.06s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body><div class="cloud" style="left:-50px;top:46%"></div><div class="cloud" style="right:-40px;top:90px"></div><div class="cloud" style="left:38%;bottom:20px"></div>
 
@@ -267,18 +269,25 @@ function roll(){if(rolling||!S.desks.length||!S.roster.length)return;
  snap();assign();rolling=true;render();const k=nextFx(),end=()=>{if(!rolling)return;clearTimeout(cut);rolling=false;render();if(late){const c=late;late=null;follow(c)}},cut=setTimeout(end,15000);$('#showRoom').dataset.fx=k;
  Promise.resolve().then(()=>FX[k](old,ghost)).then(end,end)}
 // 자리 끌어서 바꾸기
+const calmSeat=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 function seatDrag(el,teacher){el.addEventListener('pointerdown',e=>{const k=e.target.closest('.desk');if(!k||rolling||e.button)return;
  const from=+k.dataset.d,sx=e.clientX,sy=e.clientY,r=k.getBoundingClientRect(),id=e.pointerId;let fly,to=null;
  const E=el.getBoundingClientRect(),cells=[...el.children].map(c=>({c,d:+c.dataset.d,x:E.left+c.offsetLeft+c.offsetWidth/2,y:E.top+c.offsetTop+c.offsetHeight/2,w:c.offsetWidth}));
  const mv=v=>{if(v.pointerId!=id)return;const dx=v.clientX-sx,dy=v.clientY-sy;
-  if(!fly){if(!S.seat[from]||Math.hypot(dx,dy)<6)return;fly=k.cloneNode(true);fly.className='desk fly';Object.assign(fly.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',fontSize:getComputedStyle(k).fontSize});(k.closest('#show')||document.body).append(fly);const sm=k.querySelector('small');if(sm)fly.style.setProperty('--n',getComputedStyle(sm).fontSize);k.classList.add('from')}
-  fly.style.transform=`translate(${dx}px,${dy}px) scale(1.08)`;
+  if(!fly){if(!S.seat[from]||Math.hypot(dx,dy)<6)return;fly=k.cloneNode(true);fly.className='desk fly';Object.assign(fly.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',fontSize:getComputedStyle(k).fontSize});(k.closest('#show')||document.body).append(fly);const sm=k.querySelector('small');if(sm)fly.style.setProperty('--n',getComputedStyle(sm).fontSize);k.classList.add('from');if(!calmSeat())fly.animate([{scale:1},{scale:1.08}],{duration:120,easing:'ease-out',fill:'forwards'});else fly.style.scale='1.08'}
+  fly.style.transform=`translate(${dx}px,${dy}px)`;
   let b=null,bd=1e9;for(const c of cells){const q=Math.hypot(c.x-v.clientX,c.y-v.clientY);if(q<bd){bd=q;b=c}}
   const n=b&&bd<b.w&&b.d!=from?b:null;if((n&&n.d)!==(to&&to.d)){if(to)to.c.classList.remove('to','risk');to=n;if(to){to.c.classList.add('to');if(teacher&&viol(swap(from,to.d)).length>viol(S.seat).length)to.c.classList.add('risk')}}};
  const up=v=>{if(v.pointerId!=id)return;removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
+  const fr=fly&&fly.getBoundingClientRect();
+  if(fly&&!(v.type=='pointerup'&&to)&&!calmSeat()){const f=fly;fly=null;k.classList.remove('from');k.style.visibility='hidden';
+   const back=f.animate([{transform:f.style.transform,scale:1.08},{transform:'none',scale:1}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+   back.onfinish=back.oncancel=()=>{f.remove();k.style.visibility='';render()};return}
   if(fly)fly.remove();
   if(v.type=='pointerup'&&to){snap();S.seat=swap(from,to.d);S.lock=S.lock.filter(q=>S.seat[q]);const tr=to.c.getBoundingClientRect();render();
-   const o=el.querySelector(`[data-d="${from}"]`);if(S.seat[from])o.animate([{transform:`translate(${tr.left-r.left}px,${tr.top-r.top}px)`,zIndex:5},{transform:'none',zIndex:5}],{duration:260,easing:'ease-out'});return}
+   const o=el.querySelector(`[data-d="${from}"]`),m=el.querySelector(`[data-d="${to.d}"]`),ease='cubic-bezier(.2,.8,.2,1)';
+   if(!calmSeat()){if(S.seat[from])o.animate([{transform:`translate(${tr.left-r.left}px,${tr.top-r.top}px)`,zIndex:5},{transform:'none',zIndex:5}],{duration:280,easing:ease});
+    if(m&&fr){const mr=m.getBoundingClientRect();m.animate([{transform:`translate(${fr.left-mr.left}px,${fr.top-mr.top}px) scale(1.08)`,zIndex:6},{transform:'none',zIndex:6}],{duration:240,easing:ease})}}return}
   if(v.type=='pointerup'&&!fly&&teacher&&S.seat[from]){snap();S.lock=S.lock.includes(from)?S.lock.filter(q=>q!=from):[...S.lock,from]}
   render()};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)})}

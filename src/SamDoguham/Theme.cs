@@ -17,10 +17,10 @@ namespace SamDoguham
         public static readonly Color Surface = Hex("#FFFFFF");     // 타일·카드
         public static readonly Color Border = Hex("#E1E3DD");      // 테두리
         public static readonly Color Text = Hex("#2B302E");        // 본문 글자
-        public static readonly Color SubText = Hex("#6E7572");     // 보조 글자
+        public static readonly Color SubText = Hex("#5C6360");     // 보조 글자 (바탕 위에서도 대비 4.5:1 이상)
         public static readonly Color Accent = Hex("#2F6F5E");      // 강조 (짙은 초록)
         public static readonly Color AccentSoft = Hex("#E4EFEA");  // 강조 연한 바탕
-        public static readonly Color Notice = Hex("#B4650A");      // 업데이트 있음
+        public static readonly Color Notice = Hex("#8F4E00");      // 업데이트 있음 (연한 주황 위에서 대비 5.7:1)
         public static readonly Color NoticeSoft = Hex("#FCEFD9");
 
         public static Color Hex(string h)
