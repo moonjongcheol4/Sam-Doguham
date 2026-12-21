@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F4F5FA">
+<title>인생네컷 · 한결</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="teacher.css">
+</head>
+<body class="is-teacher">
+
+<main id="app">
+
+  <!-- ═══════════ 선생님 화면 ═══════════ -->
+
+  <!-- T1. 활동 목록 -->
+  <section class="screen t-screen is-active" id="screen-home">
+    <header class="t-head">
+      <div>
+        <p class="t-eyebrow">한결 · 수업 도구</p>
+        <h1 class="t-title">인생네컷</h1>
+      </div>
+      <button class="t-btn t-btn--primary" id="btn-new" type="button">＋ 새 활동 만들기</button>
+    </header>
+
+    <p class="t-lead">활동을 만들고 <b>촬영 시작</b>을 누르면 이 컴퓨터 카메라로 찍어요. 사진은 <b>선생님 컴퓨터에만</b> 저장되고 인터넷으로 올라가지 않아요.</p>
+
+    <div class="t-list" id="activity-list"></div>
+
+    <div class="t-empty" id="activity-empty" hidden>
+      <p class="t-empty__big">아직 만든 활동이 없어요</p>
+      <p>예: “2-3반 모둠 결성”, “과학 4단원 실험 성찰”, “진로 수업 – 10년 뒤의 나”</p>
+      <button class="t-btn t-btn--primary" id="btn-new-empty" type="button">＋ 첫 활동 만들기</button>
+    </div>
+
+    <section class="t-box t-cam" aria-label="카메라 확인">
+      <div class="t-cam__head">
+        <div>
+          <p class="t-sub">카메라 확인 <em>실물화상기와 웹캠이 함께 있으면 여기서 고르세요. 이 컴퓨터에 기억돼요.</em></p>
+          <p class="t-hint" id="cam-status">아직 확인하지 않았어요.</p>
+        </div>
+        <div class="t-row">
+          <select class="t-select" id="cam-select" aria-label="쓸 카메라" hidden></select>
+          <button class="t-btn" id="btn-cam" type="button">카메라 켜 보기</button>
+        </div>
+      </div>
+      <video class="t-cam__video" id="cam-video" playsinline muted autoplay hidden></video>
+    </section>
+
+    <p class="t-foot" id="folder-note"></p>
+  </section>
+
+  <!-- T2. 활동 만들기 / 고치기 -->
+  <section class="screen t-screen" id="screen-form">
+    <header class="t-head">
+      <div>
+        <p class="t-eyebrow" id="form-eyebrow">새 활동</p>
+        <h1 class="t-title">활동 설정</h1>
+      </div>
+      <div class="t-row">
+        <button class="t-btn t-btn--danger" id="btn-form-delete" type="button" hidden>활동 지우기</button>
+        <button class="t-btn" id="btn-form-cancel" type="button">취소</button>
+        <button class="t-btn t-btn--primary" id="btn-form-save" type="button">저장</button>
+      </div>
+    </header>
+
+    <div class="t-form">
+      <div class="t-col">
+        <fieldset class="t-box">
+          <legend>1. 어떤 활동인가요?</legend>
+          <label class="t-field">
+            <span>활동 이름 <em>앨범과 사진 폴더 이름이 돼요</em></span>
+            <input id="f-name" type="text" maxlength="40" placeholder="예: 2-3반 모둠 결성">
+          </label>
+          <label class="t-field t-field--short">
+            <span>날짜</span>
+            <input id="f-date" type="date">
+          </label>
+        </fieldset>
+
+        <fieldset class="t-box">
+          <legend>2. 왜 찍나요? (목적)</legend>
+          <div class="t-purposes" id="f-purposes" role="radiogroup" aria-label="활동 목적"></div>
+          <div class="t-missions">
+            <p class="t-sub">컷별 미션 <em>촬영 화면에 크게 떠요. 모두 비우면 미션 없이 6장 찍고 4장 골라요.</em></p>
+            <ol id="f-missions"></ol>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="t-col">
+        <fieldset class="t-box">
+          <legend>3. 프레임 꾸미기</legend>
+          <label class="t-field">
+            <span>큰 문구</span>
+            <input id="f-title" type="text" maxlength="16" placeholder="예: 우리 모둠 출동!">
+          </label>
+          <label class="t-field">
+            <span>작은 문구 <em>학교·반 이름 등</em></span>
+            <input id="f-sub" type="text" maxlength="24" placeholder="예: 거원중학교 2학년 3반">
+          </label>
+          <div class="t-field">
+            <span>색</span>
+            <div class="t-colors" id="f-colors" role="radiogroup" aria-label="프레임 색"></div>
+          </div>
+          <div class="t-field">
+            <span>로고 · 학급 마크 <em>안 넣어도 돼요</em></span>
+            <div class="t-row t-row--left">
+              <img class="t-logo" id="f-logo-img" alt="" hidden>
+              <label class="t-btn t-btn--small">사진 고르기<input id="f-logo" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
+              <button class="t-btn t-btn--small" id="f-logo-clear" type="button" hidden>빼기</button>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="t-box">
+          <legend>4. 학생이 고를 수 있는 테마</legend>
+          <p class="t-hint">누를 때마다 켜고 꺼져요. 하나만 켜 두면 모두 그 프레임으로 찍어요.</p>
+          <div class="t-themes" id="f-themes"></div>
+        </fieldset>
+      </div>
+    </div>
+  </section>
+
+  <!-- T3. 앨범 -->
+  <section class="screen t-screen" id="screen-album">
+    <header class="t-head">
+      <div>
+        <p class="t-eyebrow" id="album-eyebrow">앨범</p>
+        <h1 class="t-title" id="album-title"></h1>
+      </div>
+      <div class="t-row">
+        <button class="t-btn" id="btn-album-back" type="button">← 목록</button>
+        <button class="t-btn" id="btn-album-folder" type="button">폴더 열기</button>
+        <button class="t-btn t-btn--primary" id="btn-album-shoot" type="button">촬영 시작</button>
+      </div>
+    </header>
+    <p class="t-lead" id="album-lead"></p>
+    <div class="t-album" id="album-grid"></div>
+    <div class="t-empty" id="album-empty" hidden>
+      <p class="t-empty__big">아직 찍은 사진이 없어요</p>
+      <p>촬영 시작을 누르면 이 컴퓨터 카메라로 찍을 수 있어요.</p>
+    </div>
+  </section>
+
+  <!-- ═══════════ 촬영 화면 (학생) ═══════════ -->
+
+  <!-- 1. 테마 선택 -->
+  <section class="screen k-screen" id="screen-start">
+    <div class="brand">
+      <img class="brand__logo" id="brand-logo" src="" alt="" hidden>
+      <div class="brand__text">
+        <p class="brand__eyebrow" id="brand-eyebrow"></p>
+        <h1 class="brand__title" id="brand-title"></h1>
+      </div>
+      <button class="brand__switch hold" id="btn-teacher" type="button" title="2초 동안 꾹 누르면 선생님 화면으로 돌아가요">
+        <span class="hold__fill" aria-hidden="true"></span><span class="hold__text">선생님</span>
+      </button>
+    </div>
+
+    <p class="lead" id="start-lead">마음에 드는 <b>프레임</b>을 골라 주세요</p>
+
+    <div class="themes" id="theme-list" role="radiogroup" aria-label="프레임 테마 선택"></div>
+
+    <div class="screen__foot">
+      <button class="btn btn--primary btn--xl" id="btn-start" disabled>시작하기</button>
+      <p class="note">찍은 사진은 <b>담당 선생님 컴퓨터에만</b> 저장돼요.</p>
+    </div>
+  </section>
+
+  <!-- 2. 안내 -->
+  <section class="screen k-screen" id="screen-notice">
+    <div class="notice">
+      <div class="notice__icon" aria-hidden="true">📸</div>
+      <h2 class="notice__title">찍기 전에 확인해 주세요</h2>
+
+      <p class="notice__lead">
+        찍은 사진은 <b>담당 선생님 컴퓨터에만</b> 저장되고,<br>
+        <b>인터넷으로 올라가지 않아요.</b>
+      </p>
+
+      <ul class="notice__list">
+        <li><b>이름·학번 같은 개인정보는 받지 않아요.</b></li>
+        <li>사진을 어떻게 쓸지는 <b>담당 선생님</b>이 정해요.</li>
+        <li id="notice-mission">미션이 있으면 화면 위에 크게 떠요. 미션마다 2장씩 찍어요.</li>
+        <li>찍기 싫으면 찍지 않아도 괜찮아요.</li>
+      </ul>
+
+      <div class="row">
+        <button class="btn btn--ghost" id="btn-notice-back">뒤로</button>
+        <button class="btn btn--primary" id="btn-notice-ok">확인하고 촬영 시작</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 촬영 -->
+  <section class="screen screen--flush k-screen" id="screen-capture">
+    <header class="bar">
+      <span class="bar__step">촬영</span>
+      <span class="bar__value" id="shot-counter">1 / 6</span>
+    </header>
+
+    <div class="mission" id="mission" hidden>
+      <span class="mission__no" id="mission-no">미션 1</span>
+      <span class="mission__text" id="mission-text"></span>
+    </div>
+
+    <div class="stage">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="stage__count" id="count" aria-live="assertive"></div>
+      <div class="stage__flash" id="flash" aria-hidden="true"></div>
+      <div class="stage__error" id="camera-error" hidden>
+        <p id="camera-error-text"></p>
+        <div class="row">
+          <button class="btn btn--ghost" id="btn-camera-home">처음으로</button>
+          <button class="btn btn--primary" id="btn-camera-retry">다시 시도</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="shot-dots" id="shot-dots" aria-hidden="true"></div>
+    <p class="hint" id="capture-hint">카메라를 준비하고 있어요…</p>
+  </section>
+
+  <!-- 4. 사진 선택 + 순서 변경 -->
+  <section class="screen k-screen" id="screen-select">
+    <header class="bar">
+      <span class="bar__step">사진 고르기</span>
+      <span class="bar__timer" id="select-timer">30</span>
+    </header>
+
+    <p class="lead" id="select-lead">사진을 고르면 왼쪽에 <b>완성본</b>이 만들어져요</p>
+
+    <div class="pick">
+      <div class="pick__side">
+        <div class="strip" id="strip">
+          <div class="strip__canvas" id="strip-canvas"></div>
+          <div class="strip__slots" id="slot-row"></div>
+        </div>
+        <p class="strip__caption"><span id="slots-count">0 / 4</span></p>
+      </div>
+
+      <div class="grid" id="shot-grid"></div>
+    </div>
+
+    <div class="screen__foot">
+      <button class="btn btn--primary btn--xl" id="btn-to-edit" disabled>다음</button>
+      <p class="note" id="select-note"></p>
+    </div>
+  </section>
+
+  <!-- 5. 보정 -->
+  <section class="screen k-screen" id="screen-edit">
+    <header class="bar">
+      <span class="bar__step">보정 효과</span>
+      <span class="bar__value" id="edit-theme-name"></span>
+    </header>
+
+    <div class="preview" id="preview"></div>
+
+    <div class="filters" id="filter-list" role="radiogroup" aria-label="보정 효과"></div>
+
+    <div class="sticker-slot" id="sticker-slot" hidden></div>
+
+    <div class="screen__foot row">
+      <button class="btn btn--ghost" id="btn-back-select">다시 고르기</button>
+      <button class="btn btn--primary" id="btn-finish">완성하기</button>
+    </div>
+  </section>
+
+  <!-- 6. 완성 -->
+  <section class="screen k-screen" id="screen-result">
+    <header class="bar">
+      <span class="bar__step">완성!</span>
+      <span class="bar__value"></span>
+    </header>
+
+    <div class="done">
+      <div class="done__check" aria-hidden="true">✓</div>
+      <p class="done__title">선생님께 전달됐어요!</p>
+      <p class="done__sub">멋진 네 컷이에요. 다음 친구에게 차례를 넘겨 주세요.</p>
+    </div>
+
+    <div class="result result--single">
+      <div class="result__strip" id="result-thumb"></div>
+    </div>
+
+    <div class="screen__foot">
+      <button class="btn btn--primary btn--xl" id="btn-restart">
+        처음으로 <span class="btn__count" id="restart-count"></span>
+      </button>
+    </div>
+  </section>
+
+</main>
+
+<!-- 앨범 크게 보기 -->
+<div class="t-viewer" id="viewer" hidden>
+  <div class="t-viewer__box">
+    <img id="viewer-img" alt="">
+    <div class="t-viewer__bar">
+      <span id="viewer-name"></span>
+      <div class="t-row">
+        <button class="t-btn" id="viewer-delete" type="button">지우기 (휴지통으로)</button>
+        <button class="t-btn t-btn--primary" id="viewer-close" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="overlay__box">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="overlay-text">사진을 만들고 있어요…</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

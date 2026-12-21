@@ -25,6 +25,12 @@ namespace SamDoguham
                 Directory.CreateDirectory(Store.Root);
                 File.WriteAllText(FilePath, page, new UTF8Encoding(false));
             }
+            OpenApp(new Uri(FilePath).AbsoluteUri);
+        }
+
+        /// <summary>주소를 엣지의 앱 창(주소창 없는 창)으로 띄운다. 엣지가 없거나 막혀 있으면 기본 브라우저로.</summary>
+        public static void OpenApp(string url)
+        {
             string edge = FindEdge();
             if (edge != null)
             {
@@ -32,12 +38,12 @@ namespace SamDoguham
                 int w = room.Width * 9 / 10, h = room.Height * 9 / 10;
                 try
                 {
-                    Process.Start(new ProcessStartInfo(edge, $"--app=\"{new Uri(FilePath).AbsoluteUri}\" --window-size={w},{h} --window-position={room.X + (room.Width - w) / 2},{room.Y + (room.Height - h) / 2}") { UseShellExecute = false })?.Dispose();
+                    Process.Start(new ProcessStartInfo(edge, $"--app=\"{url}\" --window-size={w},{h} --window-position={room.X + (room.Width - w) / 2},{room.Y + (room.Height - h) / 2}") { UseShellExecute = false })?.Dispose();
                     return;
                 }
                 catch (Exception) { /* 엣지가 막혀 있으면 아래처럼 기본 브라우저로 */ }
             }
-            Process.Start(new ProcessStartInfo(FilePath) { UseShellExecute = true })?.Dispose();
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
         }
 
         /// <summary>귀여운 글꼴(주아체)을 화면 파일 안에 끼워 넣는다.</summary>

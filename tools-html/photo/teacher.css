@@ -1,0 +1,331 @@
+/* ─────────────────────────────────────────────
+   한결 인생네컷 — 글꼴(한결에 든 것), 선생님 화면, 미션·완성 화면 덧붙임
+   style.css(촬영 화면)는 축제용 인생네컷 것을 그대로 가져왔다.
+   ───────────────────────────────────────────── */
+
+@font-face { font-family: 'Jua'; src: url('Jua-Regular.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Pretendard'; src: url('Pretendard-Regular.ttf') format('truetype'); font-weight: 100 599; font-display: swap; }
+@font-face { font-family: 'Pretendard'; src: url('Pretendard-Bold.ttf') format('truetype'); font-weight: 600 900; font-display: swap; }
+
+/* ═══════════ 선생님 화면 ═══════════ */
+
+body.is-teacher {
+  --t-bg: #F4F5FA;
+  --t-card: #FFFFFF;
+  --t-ink: #1F2340;
+  --t-sub: #636886;
+  --t-line: #DFE2EE;
+  --t-accent: #E0567A;
+  --t-accent-soft: #FDEBF0;
+  background: var(--t-bg);
+  color: var(--t-ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+body.is-teacher #app::before { display: none; }
+
+.t-screen {
+  overflow-y: auto;
+  padding: 28px clamp(18px, 4vw, 48px) 36px;
+  gap: 18px;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.t-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.t-eyebrow { margin: 0 0 2px; font-size: 14px; font-weight: 700; color: var(--t-accent); }
+.t-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: 34px; letter-spacing: -.01em; }
+.t-lead { margin: 0; color: var(--t-sub); font-size: 16px; line-height: 1.6; }
+.t-lead b { color: var(--t-ink); }
+.t-foot { margin: 8px 0 0; font-size: 13px; color: var(--t-sub); }
+.t-sub { margin: 0 0 8px; font-weight: 700; font-size: 15px; }
+.t-sub em, .t-field em, legend em { font-style: normal; font-weight: 400; color: var(--t-sub); font-size: 13px; margin-left: 6px; }
+
+.t-hint { margin: -6px 0 0; color: var(--t-sub); font-size: 13px; }
+.t-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.t-row--left { justify-content: flex-start; }
+
+.t-btn {
+  appearance: none;
+  border: 1.5px solid var(--t-line);
+  background: var(--t-card);
+  color: var(--t-ink);
+  font: 700 15px/1 var(--font);
+  padding: 12px 18px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .1s ease;
+  white-space: nowrap;
+}
+.t-btn:hover { border-color: #C5C9DC; background: #FAFBFE; }
+.t-btn:active { transform: scale(.97); }
+.t-btn:disabled { opacity: .45; pointer-events: none; }
+.t-btn--primary { background: var(--t-accent); border-color: var(--t-accent); color: #fff; }
+.t-btn--primary:hover { background: #CB4469; border-color: #CB4469; }
+.t-btn--danger { color: #C0392B; }
+.t-btn--danger:hover { border-color: #E8B4AE; background: #FDF1EF; }
+.t-btn[hidden] { display: none; }
+.t-btn--small { padding: 9px 13px; font-size: 14px; }
+.t-btn:focus-visible, .t-chip:focus-visible, .t-color:focus-visible, .t-theme:focus-visible, .t-photo:focus-visible {
+  outline: 3px solid #2F7BFF; outline-offset: 2px;
+}
+
+/* 활동 목록 */
+.t-list { display: grid; gap: 12px; }
+.t-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--t-card);
+  border: 1.5px solid var(--t-line);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+.t-card__swatch {
+  flex: none;
+  width: 56px; height: 56px;
+  border-radius: 14px;
+  display: grid; place-items: center;
+  overflow: hidden;
+}
+.t-card__swatch img { width: 38px; height: 38px; border-radius: 50%; background: #fff; object-fit: cover; }
+.t-card__body { flex: 1 1 auto; min-width: 0; }
+.t-card__body h2 { margin: 0 0 4px; font-size: 19px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-card__body p { margin: 0; color: var(--t-sub); font-size: 14px; }
+
+.t-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 48px 16px;
+  border: 2px dashed var(--t-line);
+  border-radius: 20px;
+  color: var(--t-sub);
+}
+.t-empty[hidden] { display: none; }
+.t-empty p { margin: 0; }
+.t-empty__big { font-family: var(--display); font-size: 24px; color: var(--t-ink); }
+.t-empty .t-btn { margin-top: 10px; }
+
+/* 카메라 확인 */
+.t-cam { gap: 10px; }
+.t-cam__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.t-cam .t-sub { margin: 0 0 4px; }
+.t-cam .t-hint { margin: 0; }
+.t-cam__video { width: min(360px, 100%); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: #111; transform: scaleX(-1); }
+.t-cam__video[hidden], .t-select[hidden] { display: none; }
+.t-select { font: 600 14px var(--font); color: var(--t-ink); border: 1.5px solid var(--t-line); border-radius: 10px; padding: 10px; background: #fff; max-width: 280px; }
+
+/* 활동 설정 */
+.t-form { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.t-col { display: grid; gap: 18px; }
+.t-box {
+  margin: 0;
+  border: 1.5px solid var(--t-line);
+  border-radius: 18px;
+  background: var(--t-card);
+  padding: 16px 18px 18px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.t-box legend { font-weight: 800; font-size: 16px; padding: 0 6px; }
+.t-field { display: grid; gap: 6px; font-weight: 700; font-size: 15px; }
+.t-field--short input { max-width: 200px; }
+.t-field input, .t-missions input {
+  font: 500 16px/1.3 var(--font);
+  color: var(--t-ink);
+  border: 1.5px solid var(--t-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #FBFBFE;
+  width: 100%;
+}
+.t-field input:focus, .t-missions input:focus { outline: none; border-color: var(--t-accent); background: #fff; }
+
+.t-purposes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.t-chip {
+  appearance: none;
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  border: 1.5px solid var(--t-line);
+  background: #fff;
+  color: var(--t-ink);
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-family: var(--font);
+}
+.t-chip strong { font-size: 15px; }
+.t-chip small { font-size: 12px; color: var(--t-sub); }
+.t-chip[aria-checked="true"] { border-color: var(--t-accent); background: var(--t-accent-soft); }
+
+.t-missions ol { margin: 0; padding-left: 26px; display: grid; gap: 8px; font-weight: 800; color: var(--t-sub); }
+
+.t-colors { display: flex; gap: 10px; flex-wrap: wrap; }
+.t-color {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1.5px var(--t-line);
+  cursor: pointer;
+}
+.t-color[aria-checked="true"] { box-shadow: 0 0 0 3px var(--t-ink); }
+
+.t-logo { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--t-line); object-fit: cover; }
+.t-logo[hidden] { display: none; }
+label.t-btn { display: inline-block; }
+
+.t-themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.t-theme {
+  appearance: none;
+  position: relative;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  border: 2px solid var(--t-line);
+  background: #F6F7FB;
+  border-radius: 14px;
+  padding: 8px 8px 10px;
+  cursor: pointer;
+  font: 700 14px var(--font);
+  color: var(--t-ink);
+  opacity: .55;
+  transition: opacity .15s ease, border-color .15s ease;
+}
+.t-theme canvas { width: 100%; height: auto; border-radius: 4px; box-shadow: 0 4px 12px rgba(0, 0, 0, .12); }
+.t-theme[aria-checked="true"] { opacity: 1; border-color: var(--t-accent); background: var(--t-accent-soft); }
+.t-theme[aria-checked="true"]::after {
+  content: '✓';
+  position: absolute; top: 4px; right: 4px;
+  width: 24px; height: 24px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--t-accent); color: #fff; font-size: 14px;
+}
+
+/* 앨범 */
+.t-album { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.t-photo {
+  appearance: none;
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1.5px solid var(--t-line);
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  font: 600 13px var(--font);
+  color: var(--t-sub);
+}
+.t-photo img { width: 100%; aspect-ratio: 1 / 2.9; object-fit: contain; background: #EEF0F6; border-radius: 6px; }
+.t-photo img:not([src]) { visibility: hidden; }
+
+.t-viewer {
+  position: fixed; inset: 0; z-index: 40;
+  background: rgba(20, 22, 40, .72);
+  display: grid; place-items: center;
+  padding: 24px;
+}
+.t-viewer[hidden] { display: none; }
+.t-viewer__box {
+  background: #fff;
+  border-radius: 20px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  max-height: 100%;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.t-viewer__box img { max-height: calc(100vh - 140px); max-width: 80vw; margin: 0 auto; display: block; border-radius: 6px; }
+.t-viewer__bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: var(--t-sub); font-weight: 700; }
+
+body.is-teacher .toast { background: #25264A; }
+
+.t-fatal { margin: 30vh auto 0; text-align: center; font: 500 20px/1.6 var(--font); color: #25264A; }
+
+@media (max-width: 900px) {
+  .t-form { grid-template-columns: 1fr; }
+  .t-card { flex-wrap: wrap; }
+}
+
+/* ═══════════ 촬영 화면 덧붙임 ═══════════ */
+
+/* 교실 PC(가로 화면)에서도 보기 좋게 가운데로 모은다 */
+body.is-kiosk .k-screen { max-width: 1100px; margin: 0 auto; }
+.k-screen .themes { justify-content: center; }
+/* 가로 화면에서는 미리보기 칸의 높이가 정해지지 않아 프레임 아래가 잘린다 → 칸에 꼭 맞춰 넣는다 */
+.k-screen .theme-card__preview { position: relative; }
+.k-screen .theme-card__preview canvas { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; }
+
+/* 선생님 버튼: 꾹 누르면 차오른다 */
+.hold { position: relative; overflow: hidden; }
+.hold__fill {
+  position: absolute; inset: 0;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: .45;
+}
+.hold.is-holding .hold__fill { transform: scaleX(1); transition: transform var(--hold, 2s) linear; }
+.hold__text { position: relative; }
+
+/* 미션 띠 */
+.mission {
+  margin: 0 var(--pad);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: #16224A;
+  color: #fff;
+}
+.mission[hidden] { display: none; }
+.mission__no {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #FFD23F;
+  color: #16224A;
+  font-weight: 800;
+  font-size: clamp(14px, 1.8vh, 17px);
+}
+.mission__text { font-family: var(--display); font-size: clamp(22px, 3.6vh, 36px); line-height: 1.2; }
+.mission.is-new { animation: mission-pop .6s ease; }
+@keyframes mission-pop { 0% { transform: scale(.94); } 50% { transform: scale(1.03); } 100% { transform: none; } }
+
+/* 사진 고르기 — 가로 화면(교실 PC)에서 사진이 겹치지 않게 */
+.k-screen .grid { grid-auto-rows: max-content; }
+@media (min-aspect-ratio: 1/1) {
+  .k-screen .grid { grid-template-columns: repeat(3, 1fr); }
+}
+/* 미션 모드: 미션 하나가 세로 한 줄 */
+.k-screen .grid--missions { grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; }
+.mgroup { display: grid; gap: 10px; align-content: start; }
+.grid__label { margin: 0; min-height: 2.6em; font-weight: 800; font-size: clamp(14px, 1.8vh, 16px); line-height: 1.3; color: var(--text); }
+@media (max-aspect-ratio: 1/1) {
+  .k-screen .grid--missions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 완성 */
+.done { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.done__check {
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-text);
+  font-size: 34px; font-weight: 900;
+  animation: pop .6s ease;
+}
+.done__title { margin: 6px 0 0; font-family: var(--display); font-size: clamp(26px, 4vh, 40px); }
+.done__sub { margin: 0; color: var(--sub); font-size: clamp(14px, 1.9vh, 17px); }
+.result--single .result__strip { height: min(52vh, 520px); width: clamp(140px, 22vw, 210px); }
