@@ -548,9 +548,9 @@ namespace SamDoguham
         {
             new ToolSpec { Id = "timer", Name = "타이머", Desc = "수업 시간 재기", Tab = "lesson", Kind = "inside", Color = "#2F6FB5", Icon = "T:타" },
             new ToolSpec { Id = "pick", Name = "뽑기", Desc = "번호·이름·모둠 뽑기", Tab = "lesson", Kind = "inside", Color = "#D8503F", Icon = "T:뽑" },
-            new ToolSpec { Id = "photo", Name = "사진관", Desc = "우리 반·수업 기념사진", Tab = "lesson", Kind = "inside", Color = "#E0567A", Icon = "T:사" },
             new ToolSpec { Id = "class", Name = "우리 반 명렬", Desc = "담임 도구가 같이 쓰는 명단", Tab = "homeroom", Kind = "inside", Color = "#4A6FA5", Icon = "T:명" },
-            new ToolSpec { Id = "seat", Name = "자리 바꾸기", Desc = "짝·자리 랜덤 배치", Tab = "homeroom", Kind = "inside", Color = "#8A6A3B", Icon = "T:자" }
+            new ToolSpec { Id = "seat", Name = "자리 바꾸기", Desc = "짝·자리 랜덤 배치", Tab = "homeroom", Kind = "inside", Color = "#8A6A3B", Icon = "T:자" },
+            new ToolSpec { Id = "photo", Name = "사진관", Desc = "우리 반·수업 기념사진", Tab = "homeroom", Kind = "inside", Color = "#E0567A", Icon = "T:사" }
         };
 
         private List<ToolSpec> AllTools() => Inside.Concat(_catalog.Tools.Where(t => Inside.All(x => x.Id != t.Id))).ToList();
