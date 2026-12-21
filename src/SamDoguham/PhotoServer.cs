@@ -15,9 +15,9 @@ using Microsoft.VisualBasic.FileIO;
 namespace SamDoguham
 {
     /// <summary>
-    /// 인생네컷: 이 컴퓨터 안에서만 열리는 작은 사진관.
+    /// 사진관(인생네컷): 이 컴퓨터 안에서만 열리는 작은 사진관.
     /// 화면(tools-html/photo)은 exe 안에 들어 있고, 127.0.0.1에서만 받으므로 인터넷으로 나가지 않는다.
-    /// 교실 PC 웹캠으로 찍은 사진은 '사진\한결 인생네컷\활동 이름' 폴더에 바로 저장한다.
+    /// 교실 PC 웹캠으로 찍은 사진은 '사진\한결 사진관\활동 이름' 폴더에 바로 저장한다.
     ///
     /// 다른 웹사이트가 몰래 부르지 못하게
     ///  - 한결을 켤 때마다 새 열쇠(Key)를 만들고, /api/ 는 X-Hangyeol 머리말에 그 열쇠가 있어야 받는다.
@@ -33,7 +33,7 @@ namespace SamDoguham
         public static readonly string DataRoot = Path.Combine(Store.Root, "Photo");
         private static readonly string ActivityRoot = Path.Combine(DataRoot, "activities");
         private static readonly string FolderFile = Path.Combine(DataRoot, "folders.json");
-        public static string PhotoRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "한결 인생네컷");
+        public static string PhotoRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "한결 사진관");
 
         private static readonly Regex IdRule = new Regex("^[a-z0-9]{6,32}$");
         private static readonly object Gate = new object();
@@ -195,7 +195,7 @@ namespace SamDoguham
             if (!path.StartsWith("/api/")) return req.Method == "GET" ? Static(path) : Reply.Error(405, "method");
 
             req.Headers.TryGetValue("X-Hangyeol", out var key);
-            if (string.IsNullOrEmpty(key) || !SameText(key, _key)) return Reply.Error(403, "열쇠가 맞지 않아요. 한결에서 인생네컷을 다시 열어 주세요.");
+            if (string.IsNullOrEmpty(key) || !SameText(key, _key)) return Reply.Error(403, "열쇠가 맞지 않아요. 한결에서 사진관을 다시 열어 주세요.");
 
             var parts = path.Substring(5).Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
             lock (Gate)
@@ -355,7 +355,7 @@ namespace SamDoguham
             }
             if (!create) return null;
 
-            string baseName = Clean(ActivityName(id)) ?? "인생네컷";
+            string baseName = Clean(ActivityName(id)) ?? "우리 반 사진";
             string name = baseName;
             for (int n = 2; folders.Values.Contains(name, StringComparer.OrdinalIgnoreCase) || Directory.Exists(Path.Combine(PhotoRoot, name)); n++)
                 name = $"{baseName} ({n})";

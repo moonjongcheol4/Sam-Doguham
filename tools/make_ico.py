@@ -3,7 +3,7 @@ import io,struct,subprocess,zipfile,sys
 import icons as I
 from icons import *
 from PIL import Image
-ID=dict(sam="sam",qr="qr",pdf="pdf",neis="neis",gong="pumui",han="hangul",att="attendance",odab="odab",sci="science",timer="timer",pick="pick",seat="seat",cls="class")
+ID=dict(sam="sam",qr="qr",pdf="pdf",neis="neis",gong="pumui",han="hangul",att="attendance",odab="odab",sci="science",timer="timer",pick="pick",seat="seat",cls="class",photo="photo")
 _face=I.face
 def small_B(k):
     c=COL[k];d=mix(c,"#000000",.28)
@@ -16,6 +16,8 @@ def small_B(k):
         return rc(12,4,76,88,12,c)+rc(12,4,18,88,9,d)+rc(34,18,46,52,6,W)+ln("M46 33 L68 55 M68 33 L46 55",R,10)
     if k=="pdf": # 글자 대신 굵은 줄
         return rc(32,3,56,72,10,mix(c,W,.45))+pa("M20 14 H52 L76 38 V83 Q76 93 66 93 H20 Q9 93 9 83 V25 Q9 14 20 14 Z",c)+pa("M52 14 L76 38 H60 Q52 38 52 30 Z",mix(c,W,.75))+ln("M25 54 H59 M25 72 H47",W,8)
+    if k=="photo": # 사람 그림을 빼고 칸만 크게
+        return '<g transform="rotate(-8 48 48)">'+rc(22,1,52,94,8,c)+"".join(rc(29,8+i*21.5,38,17,3,W) for i in range(4))+'</g>'
     return B(k)
 def small_C(k):
     I.face=lambda x,y,s=1,c=INK,ch=None:_face(x,y,s*1.28,c,None)   # 볼터치를 빼고 표정을 크게

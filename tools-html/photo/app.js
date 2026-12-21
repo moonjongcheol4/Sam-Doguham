@@ -1,10 +1,10 @@
 /**
- * 한결 인생네컷 — 우리 반·수업용.
+ * 한결 사진관 — 우리 반·수업용.
  *
  * 선생님 화면: 활동 목록 → 활동 설정(목적·미션·프레임·테마) → 앨범
  * 촬영 화면 : 테마 선택 → 안내 → 촬영(미션) → 사진 고르기 → 보정 → "선생님께 전달됐어요"
  *
- * 사진은 한결(이 컴퓨터 안의 사진관)로만 보내고, 한결이 '사진\한결 인생네컷\활동 이름'에 저장한다.
+ * 사진은 한결(이 컴퓨터 안의 사진관)로만 보내고, 한결이 '사진\한결 사진관\활동 이름'에 저장한다.
  * 학생에게 주는 QR은 없다 — 사진을 나눌지는 선생님이 정한다.
  */
 import { CONFIG } from './config.js';
@@ -216,7 +216,7 @@ function themesFor(activity) {
   const palette = deriveSchoolPalette(activity.color || COLORS[0].hex);
   const event = {
     date: dotDate(activity.date),
-    title: (activity.title || '').trim() || activity.name || '인생네컷',
+    title: (activity.title || '').trim() || activity.name || '우리 반 사진',
     school: (activity.sub || '').trim(),
   };
   return buildThemes({ palette, event, shortName: '' });
@@ -1274,7 +1274,7 @@ el.btnRestart.addEventListener('click', reset);
 (async function boot() {
   if (!CONFIG.MIRROR) el.video.style.transform = 'none';
   if (!hasKey()) {
-    document.body.innerHTML = '<p class="t-fatal">한결에서 <b>인생네컷</b> 타일을 눌러 열어 주세요.</p>';
+    document.body.innerHTML = '<p class="t-fatal">한결에서 <b>사진관</b> 타일을 눌러 열어 주세요.</p>';
     return;
   }
   try {
