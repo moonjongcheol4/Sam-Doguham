@@ -1,0 +1,746 @@
+/* ─────────────────────────────────────────────
+   거원제 인생네컷 — 태블릿 세로화면(키오스크) 최적화
+   색상은 선택한 테마에 따라 JS 가 :root 변수로 주입한다.
+   ───────────────────────────────────────────── */
+
+:root {
+  --bg: #0B1A4D;
+  --bg-soft: #132A63;
+  --surface: rgba(255, 255, 255, .07);
+  --text: #ffffff;
+  --sub: #A9B6DA;
+  --accent: #F4C22B;
+  --accent-text: #0B1A4D;
+  --line: rgba(244, 194, 43, .35);
+  --panel: rgba(0, 0, 0, .22);
+
+  --radius: 18px;
+  --radius-sm: 12px;
+  --pad: clamp(18px, 3.2vw, 34px);
+  --font: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --display: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background .35s ease, color .35s ease;
+
+  /* 한글은 단어 중간에서 끊지 않고 띄어쓰기에서만 줄바꿈한다 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-break: strict;
+}
+
+#app {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* 배경 장식 */
+#app::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 60% at 50% -10%, var(--bg-soft) 0%, transparent 70%),
+    radial-gradient(80% 40% at 50% 110%, var(--bg-soft) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* ── 스크린 전환 ─────────────────────────────── */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  gap: clamp(12px, 2vh, 22px);
+  padding: var(--pad);
+  padding-bottom: max(var(--pad), env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.screen.is-active {
+  display: flex;
+  animation: fade .32s ease;
+}
+.screen--flush { padding-left: 0; padding-right: 0; }
+.screen--flush > .bar,
+.screen--flush > .hint,
+.screen--flush > .shot-dots { padding-left: var(--pad); padding-right: var(--pad); }
+
+.screen__foot { margin-top: auto; display: grid; gap: 10px; }
+
+@keyframes fade {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── 공통 요소 ──────────────────────────────── */
+.lead {
+  margin: 0;
+  font-size: clamp(17px, 2.4vh, 22px);
+  color: var(--sub);
+  text-align: center;
+  line-height: 1.5;
+}
+.lead b { color: var(--text); }
+
+.note {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(12px, 1.5vh, 14px);
+  color: var(--sub);
+  line-height: 1.6;
+}
+.note b { color: var(--accent); }
+
+.hint {
+  margin: 0;
+  text-align: center;
+  color: var(--sub);
+  font-size: clamp(13px, 1.8vh, 16px);
+}
+
+.row { display: flex; gap: 12px; }
+.row > .btn { flex: 1; }
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+}
+.bar__step {
+  font-family: var(--display);
+  font-size: clamp(20px, 2.8vh, 27px);
+  color: var(--text);
+}
+.bar__value { color: var(--sub); font-weight: 700; font-size: 15px; }
+.bar__timer {
+  min-width: 62px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 800;
+  font-size: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.bar__timer.is-urgent { animation: pulse .8s infinite; }
+@keyframes pulse { 50% { opacity: .45; } }
+
+/* ── 버튼 ──────────────────────────────────── */
+.btn {
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius);
+  padding: 16px 22px;
+  font-family: var(--font);
+  font-weight: 800;
+  font-size: clamp(16px, 2.1vh, 19px);
+  cursor: pointer;
+  transition: transform .12s ease, opacity .2s ease, background .2s ease;
+  min-height: 58px;
+}
+.btn { word-break: keep-all; overflow-wrap: break-word; }
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .38; pointer-events: none; }
+
+.btn--primary { background: var(--accent); color: var(--accent-text); }
+.btn--ghost {
+  background: transparent;
+  color: var(--text);
+  border: 2px solid var(--line);
+}
+.btn--xl { min-height: 68px; font-size: clamp(18px, 2.4vh, 22px); }
+.btn__count { font-weight: 700; opacity: .7; font-size: .85em; }
+
+/* ── 0. 학교 선택 화면 ──────────────────────── */
+.brand--generic { justify-content: center; }
+.brand--generic .brand__title { text-align: center; }
+
+.schools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(10px, 1.8vw, 18px);
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: center;
+}
+
+.school-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: clamp(14px, 2.4vh, 22px) 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: border-color .18s ease, transform .12s ease, background .18s ease;
+  color: inherit;
+  font-family: inherit;
+}
+.school-card:active { transform: scale(.97); }
+.school-card[aria-checked="true"] {
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, .13);
+}
+.school-card__badge {
+  width: clamp(56px, 11vh, 92px);
+  height: clamp(56px, 11vh, 92px);
+  border-radius: 50%;
+  background: #fff;
+  padding: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+}
+.school-card__badge img {
+  width: 100%; height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.school-card__name {
+  margin: 0;
+  text-align: center;
+  font-weight: 800;
+  font-size: clamp(14px, 1.9vh, 17px);
+}
+
+/* ── 1. 시작 화면 ───────────────────────────── */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+  flex: none;
+}
+.brand__switch {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: var(--sub);
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: clamp(11px, 1.4vh, 13px);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.brand__logo {
+  width: clamp(58px, 9vh, 84px);
+  height: clamp(58px, 9vh, 84px);
+  border-radius: 50%;
+  background: #fff;
+  object-fit: cover;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .3);
+}
+.brand__text { text-align: left; }
+.brand__eyebrow {
+  margin: 0 0 2px;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: clamp(12px, 1.6vh, 15px);
+  letter-spacing: .04em;
+}
+.brand__title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(28px, 4.6vh, 44px);
+  line-height: 1.1;
+  letter-spacing: -.01em;
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(8px, 1.4vw, 16px);
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: border-color .18s ease, transform .12s ease, background .18s ease;
+  text-align: left;
+  color: inherit;
+  font-family: inherit;
+  min-height: 0;
+}
+.theme-card:active { transform: scale(.985); }
+.theme-card[aria-checked="true"] {
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, .13);
+}
+.theme-card[aria-checked="true"]::after {
+  content: '✓';
+  position: absolute;
+  top: 10px; right: 12px;
+  width: 26px; height: 26px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 15px;
+  font-weight: 900;
+}
+.theme-card__preview {
+  flex: 1 1 auto;
+  min-height: 90px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+}
+.theme-card__preview canvas {
+  width: 100%; height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.theme-card__name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(16px, 2.1vh, 20px);
+}
+.theme-card__tag {
+  margin: 0;
+  font-size: clamp(11px, 1.4vh, 13px);
+  color: var(--sub);
+}
+
+/* ── 2. 안내 화면 ───────────────────────────── */
+.notice {
+  margin: auto;
+  width: min(620px, 100%);
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 26px;
+  padding: clamp(22px, 4vh, 40px);
+  display: grid;
+  gap: 16px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .16);
+}
+.notice__icon { font-size: 38px; text-align: center; }
+.notice__title {
+  margin: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: clamp(22px, 3.2vh, 30px);
+}
+.notice__lead {
+  margin: 0;
+  text-align: center;
+  line-height: 1.7;
+  font-size: clamp(15px, 2vh, 18px);
+  color: var(--text);
+}
+.notice__lead b { color: var(--accent); }
+.notice__list {
+  margin: 0;
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: clamp(13px, 1.8vh, 15.5px);
+  color: var(--sub);
+  line-height: 1.6;
+}
+.notice__list li { position: relative; padding-left: 20px; }
+.notice__list li::before {
+  content: '•';
+  position: absolute;
+  left: 4px;
+  color: var(--accent);
+  font-weight: 900;
+}
+.notice__list b { color: var(--text); }
+
+/* ── 3. 촬영 화면 ───────────────────────────── */
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #000;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);   /* 셀카 미러 */
+  background: #000;
+}
+.stage__count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: clamp(90px, 26vh, 240px);
+  color: #fff;
+  text-shadow: 0 8px 40px rgba(0, 0, 0, .65);
+  pointer-events: none;
+}
+.stage__count.is-pop { animation: pop .9s ease; }
+@keyframes pop {
+  0%   { transform: scale(1.5); opacity: 0; }
+  22%  { transform: scale(1);   opacity: 1; }
+  100% { transform: scale(.82); opacity: .1; }
+}
+.stage__count[data-mode="smile"] { font-size: clamp(40px, 9vh, 92px); }
+
+.stage__flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.stage__flash.is-on { animation: flash .34s ease; }
+@keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+
+.stage__error {
+  position: absolute;
+  inset: 0;
+  display: flex;              /* grid 였을 때 [hidden] 이 무시되던 버그 수정 */
+  flex-direction: column;
+  gap: 18px;
+  padding: 28px;
+  background: rgba(8, 14, 32, .88);
+  color: #fff;
+  text-align: center;
+  line-height: 1.6;
+}
+/* display 를 지정했으므로 hidden 처리를 명시해야 한다 (이게 없어서 항상 떠 있었음) */
+.stage__error[hidden] { display: none; }
+
+/* 안내 문구는 가운데, 버튼은 화면 맨 아래로 */
+.stage__error > p { margin: auto 0; font-size: clamp(15px, 2vh, 18px); }
+.stage__error > .row { width: 100%; flex: none; }
+
+/* 촬영 화면만은 테마와 무관하게 항상 최대 밝기 —
+   태블릿 화면 자체가 학생 얼굴을 비추는 조명이 된다. */
+#screen-capture { background: #FFFFFF; }
+#screen-capture .bar__step { color: #16224A; }
+#screen-capture .bar__value { color: #5C6890; }
+#screen-capture .hint { color: #4A5678; font-weight: 600; }
+#screen-capture .shot-dots span { background: rgba(22, 34, 74, .16); }
+#screen-capture .shot-dots span.is-done { background: #16224A; }
+#screen-capture .stage {
+  margin: 0 12px;
+  border-radius: 20px;
+  box-shadow: 0 0 0 6px #fff, 0 10px 30px rgba(22, 34, 74, .18);
+}
+
+.shot-dots {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex: none;
+}
+.shot-dots span {
+  width: 34px; height: 6px;
+  border-radius: 3px;
+  background: var(--surface);
+  transition: background .25s ease;
+}
+.shot-dots span.is-done { background: var(--accent); }
+
+/* ── 4. 선택 화면 ───────────────────────────── */
+/* 왼쪽: 고른 테마 프레임에 사진이 실시간으로 채워지는 완성본 미리보기
+   오른쪽: 방금 찍은 6장 */
+.pick {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: clamp(12px, 2.2vw, 24px);
+}
+
+.pick__side {
+  flex: none;
+  width: clamp(124px, 27vw, 215px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.strip {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.strip__canvas { position: absolute; inset: 0; }
+.strip__canvas canvas {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .28);
+  display: block;
+}
+/* 캔버스 위에 얹히는 투명한 드래그 영역 */
+.strip__slots { position: absolute; inset: 0; pointer-events: none; }
+
+.strip__caption {
+  margin: 0;
+  flex: none;
+  text-align: center;
+  font-weight: 800;
+  font-size: clamp(13px, 1.7vh, 15px);
+  color: var(--text);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(8px, 1.4vh, 14px);
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: center;
+  align-content: safe center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.shot {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #000;
+  border: 3px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: border-color .15s ease, transform .12s ease;
+}
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shot:active { transform: scale(.97); }
+.shot[aria-pressed="true"] { border-color: var(--accent); }
+.shot[aria-pressed="true"] img { opacity: .55; }
+.shot__badge {
+  position: absolute;
+  top: 6px; left: 6px;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 900;
+  font-size: 16px;
+  opacity: 0;
+  transform: scale(.6);
+  transition: opacity .15s ease, transform .15s ease;
+}
+.shot[aria-pressed="true"] .shot__badge { opacity: 1; transform: none; }
+
+/* 완성본 위에 놓이는 슬롯 — 평소엔 투명, 끌 때만 보인다 */
+.slot {
+  position: absolute;
+  border-radius: 4px;
+  touch-action: none;
+  pointer-events: auto;
+}
+.slot.is-empty { pointer-events: none; }
+.slot.is-dragging {
+  background: rgba(255, 255, 255, .82);
+  outline: 2px dashed rgba(80, 92, 125, .7);
+  outline-offset: -2px;
+}
+.slot.is-over { outline: 3px solid var(--accent); outline-offset: -3px; }
+.slot__order {
+  position: absolute;
+  left: 4px; bottom: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .58);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: none;
+}
+.slot.is-empty .slot__order { display: none; }
+
+/* 드래그 중 손가락을 따라다니는 미리보기 */
+.slot-ghost {
+  position: fixed;
+  z-index: 80;
+  border-radius: 6px;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, .45);
+  transform: scale(1.06);
+  opacity: .95;
+}
+.slot-ghost img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ── 5. 보정 화면 ───────────────────────────── */
+.preview {
+  position: relative;   /* 캔버스를 절대배치해야 max-height:100% 가 확실히 먹는다 */
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.preview canvas {
+  position: absolute;
+  inset: 0;
+  margin: auto;         /* 가로·세로 가운데 정렬 */
+  max-height: 100%;
+  max-width: min(360px, 78vw);
+  height: auto;
+  width: auto;
+  border-radius: 8px;
+  box-shadow: 0 20px 46px rgba(0, 0, 0, .45);
+  display: block;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  flex: none;
+}
+.filter-btn {
+  padding: 12px 6px;
+  border-radius: var(--radius-sm);
+  border: 2px solid transparent;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  display: grid;
+  gap: 3px;
+  min-height: 62px;
+  transition: border-color .15s ease, background .15s ease;
+}
+.filter-btn strong { font-size: clamp(14px, 1.9vh, 16px); font-weight: 800; }
+.filter-btn small { font-size: 11px; color: var(--sub); }
+.filter-btn[aria-checked="true"] {
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, .14);
+}
+
+.sticker-slot { flex: none; }
+
+/* ── 6. 결과 화면 ───────────────────────────── */
+.result {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 3vw, 34px);
+}
+.result__qr {
+  width: clamp(200px, 34vh, 320px);
+  aspect-ratio: 1;
+  background: #fff;
+  border-radius: 20px;
+  padding: 14px;
+  border: 2px solid var(--line);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .22);
+  flex: none;
+}
+.result__qr svg { width: 100%; height: 100%; display: block; }
+.result__strip {
+  position: relative;
+  flex: none;
+  width: clamp(110px, 20vw, 175px);
+  height: min(46vh, 430px);
+}
+.result__strip canvas {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .4);
+  display: block;
+}
+
+/* ── 오버레이 / 토스트 ───────────────────────── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .72);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  backdrop-filter: blur(3px);
+}
+.overlay[hidden] { display: none; }
+.overlay__box { display: grid; gap: 18px; justify-items: center; color: #fff; font-weight: 700; }
+.spinner {
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  border: 5px solid rgba(255, 255, 255, .22);
+  border-top-color: var(--accent);
+  animation: spin .9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: 88vw;
+  padding: 14px 22px;
+  border-radius: 14px;
+  background: #D8262C;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  text-align: center;
+  line-height: 1.5;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .4);
+}
+.toast[hidden] { display: none; }
+
+/* ── 가로가 넓은 화면 보정 ───────────────────── */
+@media (max-width: 560px) {
+  .schools { grid-template-columns: repeat(2, 1fr); }
+  .themes { grid-template-columns: repeat(2, 1fr); }
+  .pick__side { width: clamp(96px, 30vw, 140px); }
+  .result { flex-direction: column; }
+  .result__strip { height: min(28vh, 260px); width: clamp(80px, 30vw, 120px); }
+}
