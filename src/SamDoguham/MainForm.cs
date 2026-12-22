@@ -64,6 +64,8 @@ namespace SamDoguham
         private ClassForm _classForm;
         private MemoForm _memo;
         private TimerForm _timer;
+        private readonly Remote _remote = new Remote();            // 폰 리모컨 (켠 동안에만 우체통과 이어진다)
+        private RemoteForm _remoteForm;
         private bool _leaving;   // 정말 끝내는 중 (메모 창이 떠 있어도 한결을 끈다)
 
         public MainForm()
@@ -103,7 +105,7 @@ namespace SamDoguham
                 ShowUpdateBar();
                 await RefreshAsync(force: false);
             };
-            FormClosed += (s, e) => { _leaving = true; _memo?.Close(); _lunchWatch.Stop(); _lunch?.Dispose(); };   // 적던 메모까지 저장하고 끝낸다
+            FormClosed += (s, e) => { _leaving = true; _memo?.Close(); if (_remote.On) CloseRemote(); _lunchWatch.Stop(); _lunch?.Dispose(); };   // 적던 메모까지 저장하고 끝낸다
             _auto.Tick += async (s, e) =>
             {
                 if (InTheMiddle()) { Again(1); return; }
@@ -597,6 +599,7 @@ namespace SamDoguham
         {
             new ToolSpec { Id = "timer", Name = "타이머", Desc = "수업 시간 재기", Tab = "lesson", Kind = "inside", Color = "#2F6FB5", Icon = "T:타" },
             new ToolSpec { Id = "pick", Name = "뽑기", Desc = "번호·이름·모둠 뽑기", Tab = "lesson", Kind = "inside", Color = "#D8503F", Icon = "T:뽑" },
+            new ToolSpec { Id = "remote", Name = "폰 리모컨", Desc = "폰으로 뽑기 시작", Tab = "lesson", Kind = "inside", Color = "#5A57B8", Icon = "T:폰" },
             new ToolSpec { Id = "class", Name = "우리 반 명렬", Desc = "담임 도구가 같이 쓰는 명단", Tab = "homeroom", Kind = "inside", Color = "#4A6FA5", Icon = "T:명" },
             new ToolSpec { Id = "seat", Name = "자리 바꾸기", Desc = "짝·자리 랜덤 배치", Tab = "homeroom", Kind = "inside", Color = "#8A6A3B", Icon = "T:자" },
             new ToolSpec { Id = "photo", Name = "사진관", Desc = "우리 반·수업 기념사진", Tab = "homeroom", Kind = "inside", Color = "#E0567A", Icon = "T:사" }
@@ -990,6 +993,7 @@ namespace SamDoguham
         {
             if (t.Id == "timer" && t.Kind == "inside") { ShowTimer(); return; }
             if (t.Id == "pick" && t.Kind == "inside") { ShowPage(PickPage.Pick, t); return; }
+            if (t.Id == "remote" && t.Kind == "inside") { ShowRemote(); return; }
             if (t.Id == "photo" && t.Kind == "inside") { ShowPhoto(t); return; }
             if (t.Id == "class" && t.Kind == "inside") { ShowClass(); return; }
             if (t.Id == "attendance" && AttendBook.Ready) { WithClass(ShowLink); return; }   // 폰에서 쓰는 앱이라 여기서는 잇기 QR이나 오늘 출결을 띄운다
@@ -1665,6 +1669,54 @@ namespace SamDoguham
                 _timer.Show();
             }
             Front(_timer);
+        }
+
+        /// <summary>폰 리모컨을 켜고 상태 창을 띄운다. 창을 닫아도 한결을 끄거나 [리모컨 끄기]를 누를 때까지 켜져 있다.</summary>
+        private void ShowRemote()
+        {
+            if (_remote.Run == null)
+            {
+                _remote.Run = FromPhone;
+                _remote.Changed += () => { try { PickRemote.Write(_remote.On, false); } catch (Exception) { } };
+            }
+            if (!_remote.On)
+                try { _remote.TurnOn(); }
+                catch (Exception) { Note("열쇠를 저장하지 못해서 리모컨을 켤 수 없어요.\n저장 공간이 꽉 찼는지 봐 주세요."); return; }
+            if (_remoteForm == null)
+            {
+                _remoteForm = new RemoteForm(_remote) { Icon = Icon };
+                _remoteForm.FormClosed += (s, e) => _remoteForm = null;
+                _remoteForm.Show();
+            }
+            Front(_remoteForm);
+        }
+
+        private void CloseRemote()
+        {
+            _remote.TurnOff();
+            try { PickRemote.Write(false, false); } catch (Exception) { }
+        }
+
+        /// <summary>폰에서 온 신호를 화면 스레드에서 한다.</summary>
+        private Task<bool> FromPhone(string what)
+        {
+            var done = new TaskCompletionSource<bool>();
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        if (what != "pick") { done.TrySetResult(false); return; }
+                        PickRemote.Write(true, true);
+                        PickRemote.ShowOrOpen();
+                        done.TrySetResult(true);
+                    }
+                    catch (Exception) { done.TrySetResult(false); }
+                }));
+            }
+            catch (InvalidOperationException) { done.TrySetResult(false); }   // 끄는 중
+            return done.Task;
         }
 
         private void ShowPage(string page, ToolSpec t)

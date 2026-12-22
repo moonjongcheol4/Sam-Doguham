@@ -76,7 +76,8 @@ namespace SamDoguham
         {
             public DateTime Date;
             public string Name = "";
-            public bool Holiday;                               // 휴업일·공휴일
+            public bool Holiday;                               // 진짜 공휴일 (빨강)
+            public bool Rest;                                  // 방학·재량휴업일 같은 쉬는 날 (연한 색)
         }
 
         public static async Task<List<Meal>> MealsAsync(School school, DateTime from, DateTime to, string key) =>
@@ -160,7 +161,7 @@ namespace SamDoguham
                 string name = Str(row, "EVENT_NM"), off = Str(row, "SBTR_DD_SC_NM");
                 if (name.Length == 0 || name == "토요휴업일") continue;   // 토요일마다 붙어서 달력만 어지럽다
                 if (!list.Any(x => x.Date == date && x.Name == name))
-                    list.Add(new SchoolEvent { Date = date, Name = name, Holiday = off == "휴업일" || off == "공휴일" });
+                    list.Add(new SchoolEvent { Date = date, Name = name, Holiday = off == "공휴일" && !name.Contains("방학"), Rest = off == "휴업일" || name.Contains("방학") });
             }
             return list.OrderBy(x => x.Date).ToList();
         }

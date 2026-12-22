@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F3F4F1">
+<title>한결 리모컨</title>
+<style>
+:root{--back:#F3F4F1;--card:#fff;--line:#E1E3DD;--ink:#2B302E;--sub:#5C6360;--main:#2F6F5E;--soft:#E4EFEA;--red:#B8352A}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--back);color:var(--ink);font:17px/1.55 Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+main{max-width:440px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));display:grid;gap:14px}
+h1{font-size:22px;margin:0}h1 small{font-size:14px;font-weight:400;color:var(--sub);margin-left:6px}
+h2{font-size:17px;margin:0 0 6px}p{margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent;transition:transform .15s}
+button:active:not(:disabled){transform:scale(.97)}button:focus-visible{outline:3px solid var(--main);outline-offset:3px}
+#go{width:100%;min-height:168px;border-radius:28px;background:var(--main);color:#fff;font-size:32px;font-weight:700}
+#go:disabled{background:#6F988C;cursor:default}
+.plain{background:var(--soft);color:var(--main);border-radius:12px;padding:8px 16px;font-weight:600}
+.quiet{background:none;color:var(--sub);text-decoration:underline;text-underline-offset:3px;padding:8px 0}
+#say{text-align:center;margin-top:10px;min-height:52px;display:grid;align-content:center}#say.bad{color:var(--red)}
+#say b{font-size:26px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:8px;margin:10px 0}
+.nums b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.nums span,.note{font-size:14.5px;color:var(--sub)}
+ol{margin:0 0 0 20px;padding:0;display:grid;gap:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>한결 리모컨<small>속도 시험판</small></h1>
+
+  <section id="off" class="card" hidden>
+    <h2>먼저 컴퓨터와 이어 주세요</h2>
+    <ol><li>컴퓨터의 한결에서 [폰 리모컨]을 누르세요.</li><li>나온 QR을 폰 기본 카메라로 찍으세요.</li></ol>
+  </section>
+
+  <section id="on" hidden>
+    <button id="go" type="button">뽑기 시작</button>
+    <div id="say" role="status"></div>
+  </section>
+
+  <section id="log" class="card" hidden>
+    <h2>걸린 시간</h2>
+    <div class="nums"><div><span>가장 빠름</span><b id="min"></b></div><div><span>보통</span><b id="mid"></b></div><div><span>가장 느림</span><b id="max"></b></div></div>
+    <p class="note" id="how"></p>
+  </section>
+
+  <section class="card">
+    <h2>급식 시험</h2>
+    <p class="note">폰에서 나이스 정보를 바로 가져올 수 있는지 알아봐요. 한 번만 눌러 보면 돼요.</p>
+    <p style="margin-top:10px"><button id="neis" class="plain" type="button">확인하기</button></p>
+    <p id="neisSay" class="note" role="status" style="margin-top:8px"></p>
+  </section>
+
+  <p class="note">폰에서는 잠근 '시작' 신호만 보내요. 학생 번호와 이름은 보내지 않아요.</p>
+  <p id="cutRow" hidden><button id="cut" class="quiet" type="button">이 폰에서 끊기</button></p>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), KEY = 'hangyeol.remote.v1';
+  const HOST = /^[a-z0-9-]+\.(firebaseio\.com|[a-z0-9-]+\.firebasedatabase\.app)$/;
+  const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);   // 만드는 사람이 시험할 때만
+  const WAIT = 10000;
+  let link = null, keys = null, ear = null, asking = null, times = [], instant = null;
+
+  /* ── 잠그기·풀기: 한결의 Mailbox.cs와 꼭 같아야 한다 ── */
+  const utf = s => new TextEncoder().encode(s);
+  const b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const un64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+  const join = (...a) => { const u = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of a) { u.set(x, p); p += x.length; } return u; };
+  const hmac = raw => crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  const sign = async (k, d) => new Uint8Array(await crypto.subtle.sign('HMAC', k, d));
+  async function open(secret) {
+    const k = await hmac(un64(secret)), [e, m, pc, phone] = await Promise.all(['enc', 'mac', 'to-pc', 'to-phone'].map(n => sign(k, utf(n))));
+    return { enc: await crypto.subtle.importKey('raw', e, 'AES-CBC', false, ['encrypt', 'decrypt']), mac: await hmac(m), pc: b64(pc), phone: b64(phone) };
+  }
+  async function seal(box, o) {
+    const iv = crypto.getRandomValues(new Uint8Array(16)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, keys.enc, utf(JSON.stringify(o))));
+    return b64(join(iv, ct, await sign(keys.mac, join(utf(box), iv, ct))));
+  }
+  async function unseal(box, text) {
+    const u = un64(text), iv = u.slice(0, 16), ct = u.slice(16, -32);
+    if (!await crypto.subtle.verify('HMAC', keys.mac, u.slice(-32), join(utf(box), iv, ct))) throw 0;
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, keys.enc, ct)));
+  }
+
+  /* ── 주고받기 ── */
+  const url = (box, id) => (LOCAL ? 'http://' : 'https://') + link.host + '/box/' + box + (id ? '/' + id : '') + '.json';
+  async function call(method, box, id, body) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), WAIT);
+    try {
+      const r = await fetch(url(box, id), { method, body, signal: c.signal, cache: 'no-store', credentials: 'omit' });
+      if (!r.ok) throw new Error(r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  function listen() {
+    if (ear || !link || !keys || document.hidden) return;
+    const mine = ear = new EventSource(url(keys.phone));
+    ear.addEventListener('put', e => {
+      if (mine !== ear || !asking) return;
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.path === '/') take(m.data); else take({ [m.path.slice(1)]: m.data });
+    });
+  }
+  function deaf() { if (ear) { ear.close(); ear = null; } }
+  async function take(all) {
+    const a = asking, text = a && all && all[a.id];
+    if (typeof text !== 'string') return;
+    let m; try { m = await unseal(keys.phone, text); } catch { return; }
+    if (asking !== a || m.i !== a.id) return;
+    a.done(m);
+  }
+
+  async function ask(what) {
+    const id = b64(crypto.getRandomValues(new Uint8Array(12))), box = keys.pc, back = keys.phone, from = performance.now();
+    const text = JSON.stringify(await seal(box, { v: 1, c: what, i: id }));
+    listen();
+    const answer = new Promise((ok, no) => { asking = { id, done: ok }; setTimeout(() => no(new Error('late')), WAIT); });
+    answer.catch(() => {});
+    // 바로 듣는 연결이 막힌 인터넷에서도 답을 받게, 1초마다 직접 열어도 본다
+    const look = setInterval(() => call('GET', back).then(take, () => {}), 1000);
+    try {
+      try { await call('PUT', box, id, text); } catch { throw new Error('net'); }
+      const m = await answer;
+      return { ms: performance.now() - from, ok: m.k === 1, instant: m.w === 1 };
+    } finally {
+      clearInterval(look);
+      asking = null;
+      if (navigator.onLine) { call('DELETE', back, id).catch(() => {}); call('DELETE', box, id).catch(() => {}); }   // 늦게 켜진 컴퓨터가 옛 신호로 시작하지 않게
+    }
+  }
+
+  /* ── 화면 ── */
+  const sec = ms => (ms / 1000).toFixed(1) + '초';
+  function say(text, big, bad) {
+    const s = $('say'); s.className = bad ? 'bad' : ''; s.textContent = '';
+    if (big) { const b = document.createElement('b'); b.textContent = big; s.append(b); }
+    s.append(Object.assign(document.createElement('span'), { textContent: text }));
+  }
+  function show() {
+    $('off').hidden = !!link; $('on').hidden = $('cutRow').hidden = !link; $('log').hidden = !link || !times.length;
+    if (!times.length) return;
+    const t = [...times].sort((a, b) => a - b);
+    $('min').textContent = sec(t[0]); $('mid').textContent = sec(t[t.length >> 1]); $('max').textContent = sec(t[t.length - 1]);
+    $('how').textContent = `${t.length}번 눌러 봤어요. 컴퓨터가 신호를 받고 답하기까지 걸린 시간이에요. ` + (instant ? '컴퓨터가 신호를 바로 받고 있어요.' : '컴퓨터가 2초마다 확인하고 있어요.');
+  }
+  async function press(what) {
+    if (!link || !keys || $('go').disabled) return;
+    $('go').disabled = true;
+    say(what === 'hello' ? '컴퓨터와 잇는 중이에요…' : '보내는 중이에요…');
+    try {
+      const r = await ask(what);
+      if (what === 'hello') say('컴퓨터와 이어졌어요. 이제 눌러 보세요!');
+      else if (!r.ok) say('컴퓨터가 신호는 받았는데 뽑기 창을 열지 못했어요.', '', true);
+      else { times.push(r.ms); instant = r.instant; say('컴퓨터가 뽑기를 시작했어요.', sec(r.ms)); }
+    } catch (e) {
+      say(e.message === 'net' ? '폰 인터넷이 안 돼요. LTE나 와이파이를 확인해 주세요.' : '컴퓨터가 답하지 않아요. 한결에서 [폰 리모컨]이 켜져 있는지 봐 주세요.', '', true);
+    }
+    $('go').disabled = false;
+    show();
+  }
+  function read(text) { const m = String(text).match(/HGR1\.([\w-]{43})\.([a-z0-9.:-]+)/); return m && (HOST.test(m[2]) || LOCAL) ? { k: m[1], host: m[2] } : null; }
+  async function begin() {
+    const fresh = read(location.hash);
+    if (location.hash) history.replaceState(null, '', location.pathname);   // 열쇠가 주소창에 남지 않게
+    if (fresh) { link = fresh; times = []; try { localStorage.setItem(KEY, JSON.stringify(link)); } catch { } }
+    else if (!link) try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && /^[\w-]{43}$/.test(o.k) && (HOST.test(o.host) || LOCAL)) link = o; } catch { }
+    deaf(); keys = null; show();
+    if (!link) return;
+    keys = await open(link.k);
+    listen();
+    if (fresh) press('hello'); else say('누르면 컴퓨터에서 뽑기가 시작돼요.');
+  }
+  $('go').onclick = () => press('pick');
+  $('cut').onclick = () => {
+    if ($('cut').dataset.sure !== '1') { $('cut').dataset.sure = '1'; $('cut').textContent = '한 번 더 누르면 끊어요'; setTimeout(() => { $('cut').dataset.sure = ''; $('cut').textContent = '이 폰에서 끊기'; }, 4000); return; }
+    try { localStorage.removeItem(KEY); } catch { }
+    deaf(); link = keys = null; times = []; show();
+  };
+  $('neis').onclick = async () => {
+    const out = $('neisSay'); $('neis').disabled = true; out.textContent = '확인하는 중이에요…';
+    try {
+      const r = await fetch('https://open.neis.go.kr/hub/schoolInfo?Type=json&pIndex=1&pSize=1&ATPT_OFCDC_SC_CODE=B10&SCHUL_NM=' + encodeURIComponent('거원중학교'), { credentials: 'omit' });
+      const j = await r.json();
+      out.textContent = j.schoolInfo ? '돼요! 폰에서 급식을 바로 가져올 수 있어요.' : '연결은 됐는데 학교를 못 찾았어요. 이 문장을 그대로 알려 주세요.';
+    } catch { out.textContent = '안 돼요. 급식은 컴퓨터가 받아서 폰으로 넘겨줘야 해요.'; }
+    $('neis').disabled = false;
+  };
+  document.addEventListener('visibilitychange', () => document.hidden ? deaf() : listen());
+  addEventListener('hashchange', begin);
+  begin();
+})();
+</script>
+</body>
+</html>

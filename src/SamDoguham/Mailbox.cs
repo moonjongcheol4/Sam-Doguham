@@ -59,7 +59,7 @@ namespace SamDoguham
         public async Task<Dictionary<string, string>> ReadAsync(string box)
         {
             string text = await Http.GetStringAsync(Url(box, null)).ConfigureAwait(false);
-            var all = Store.ParseLoose(text) as Dictionary<string, object>;
+            var all = text == null || text.Trim() == "null" ? null : Store.ParseLoose(text) as Dictionary<string, object>;   // 빈 통
             return all == null ? new Dictionary<string, string>() : all.ToDictionary(p => p.Key, p => Unseal(box, p.Value as string));
         }
 

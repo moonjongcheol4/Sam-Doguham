@@ -21,7 +21,7 @@ namespace SamDoguham
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(Theme.Px(480), Theme.Px(470));
+            ClientSize = new Size(Theme.Px(480), Theme.Px(506));
 
             void Put(Control c, int x, int y, int w, int h)
             {
@@ -52,12 +52,12 @@ namespace SamDoguham
             Address.Font = Theme.Plain(10);
             Put(new SmoothLabel { Text = "URL·코드" }, 18, 350, 100, 24);
             Put(Address, 120, 348, 342, 28);
-            Put(_say, 18, 382, 444, 34);
+            Put(_say, 18, 382, 444, 72);
             var cancel = Theme.FlatButton("취소");
             cancel.DialogResult = DialogResult.Cancel;
             CancelButton = cancel;
-            Put(_join, 252, 420, 120, 38);
-            Put(cancel, 382, 420, 80, 38);
+            Put(_join, 252, 456, 120, 38);
+            Put(cancel, 382, 456, 80, 38);
             _join.Click += async (s, e) =>
             {
                 string url = Address.Text.Trim();
@@ -76,10 +76,16 @@ namespace SamDoguham
                 {
                     _busy = false;
                     if (IsDisposed) return;
-                    _say.Text = MainForm.Friendly(ex, "연결하지 못했어요.").Replace("\n", " ");
+                    Say(MainForm.Friendly(ex, "연결하지 못했어요."));
                     _join.Enabled = true;
                 }
             };
+        }
+
+        /// <summary>긴 안내를 어절 단위로 끊어 보여 준다.</summary>
+        internal void Say(string text)
+        {
+            using (var g = _say.CreateGraphics()) _say.Text = string.Join("\n", WordWrap.Lines(g, text, _say.Font, _say.Width - Theme.Px(8)));
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

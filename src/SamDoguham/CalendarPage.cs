@@ -18,7 +18,9 @@ namespace SamDoguham
     {
         private const string GoogleId = "gcal";   // 비공개 주소는 인증키처럼 암호화해서 둔다
         private static readonly CultureInfo Ko = new CultureInfo("ko-KR");
-        private static readonly Color SchoolColor = Theme.Accent, GoogleColor = Theme.Hex("#2F5FB5"), Red = Theme.Hex("#B8352A");
+        private static readonly Color SchoolColor = Theme.Accent, GoogleColor = Theme.Hex("#2F5FB5"), Red = Theme.Hex("#B8352A"), RestColor = Theme.Hex("#5B6F86");
+        /// <summary>빨강은 진짜 공휴일만. 방학·재량휴업일은 차분한 색.</summary>
+        private static Color Ink(CalEvent e) => e.Holiday ? Red : e.Rest ? RestColor : e.School ? SchoolColor : GoogleColor;
 
         private readonly Func<School> _school;
         private readonly Action<string> _open;
@@ -44,6 +46,8 @@ namespace SamDoguham
         private DateTime _picked = DateTime.Today;
         private List<CalEvent> _events = new List<CalEvent>();
         private DateTime _loadedAt = DateTime.MinValue;
+        private DateTime? _readAt;   // 마지막으로 잘 읽은 때 (화면에 보여 준다)
+        private string ReadAt => _readAt == null ? "" : _readAt.Value.ToString(_readAt.Value.Date == DateTime.Today ? "tt h:mm" : "M월 d일 tt h:mm", Ko);
         private int _turn;
 
         public CalendarPage(Func<School> school, Action<string> open, bool hideMine = false, int autoMinutes = 5)
@@ -188,7 +192,7 @@ namespace SamDoguham
             try
             {
                 foreach (var e in await LoadSchool(from, to.AddDays(-1)))
-                    list.Add(new CalEvent { Start = e.Date, End = e.Date.AddDays(1), AllDay = true, Title = e.Name, School = true, Holiday = e.Holiday });
+                    list.Add(new CalEvent { Start = e.Date, End = e.Date.AddDays(1), AllDay = true, Title = e.Name, School = true, Holiday = e.Holiday, Rest = e.Rest });
             }
             catch (Exception ex) { notes.Add("학사일정: " + MainForm.Friendly(ex, "가져오지 못했어요.")); }
 
@@ -208,15 +212,18 @@ namespace SamDoguham
             // "연결해 주세요" 안내는 실패가 아니다
             if (quiet && notes.Any(n => n.StartsWith("학사일정:") || n.StartsWith("구글 캘린더:")))
             {
-                _info.Text = "자동 새로고침을 못 했어요. 보이는 일정은 이전에 읽은 것이에요.";
+                _info.Text = "자동 새로고침을 못 했어요." + (_readAt == null ? "" : " 보이는 일정은 " + ReadAt + "에 읽은 것이에요.");
                 _tip.SetToolTip(_info, string.Join("\n", notes));
                 return;
             }
-            _events = list.OrderByDescending(e => e.School).ThenByDescending(e => e.AllDay).ThenBy(e => e.Start).ToList();
+            _events = list.OrderByDescending(e => e.Holiday).ThenByDescending(e => e.School).ThenByDescending(e => e.AllDay).ThenBy(e => e.Start).ToList();
             _connect.Text = linked || direct ? "연결 바꾸기" : "구글 캘린더 연결";
             _export.Text = direct ? "학사일정 구글에 넣기" : "학사일정 파일 저장";
             _tip.SetToolTip(_export, direct ? "올해 학사일정을 구글의 '학사일정 (한결)' 캘린더에 넣기 (폰에서도 보여요)" : "올해 학사일정을 파일로 저장해서 구글 캘린더에 가져오기");
-            _info.Text = notes.Count > 0 ? string.Join("  ·  ", notes).Replace("\n", " ") : "초록: 학사일정 · 파랑: 구글 캘린더 · 날짜를 두 번 누르면 일정 추가";
+            bool failed = notes.Any(n => n.StartsWith("학사일정:") || n.StartsWith("구글 캘린더:"));
+            if (!failed) _readAt = DateTime.Now;
+            string words = notes.Count > 0 ? string.Join("  ·  ", notes).Replace("\n", " ") : "초록: 학사일정 · 회색: 방학·휴업일 · 파랑: 구글 캘린더 · 날짜를 두 번 누르면 일정 추가";
+            _info.Text = failed ? words : "마지막 새로고침 " + ReadAt + "  ·  " + words;
             _tip.SetToolTip(_info, _info.Text);
             Draw();
         }
@@ -335,14 +342,32 @@ namespace SamDoguham
                     {
                         var e = here[k];
                         var at = new Rectangle(r.X + Px(3), y, r.Width - Px(6), tall - Px(1));
-                        Color ink = e.Holiday ? Red : e.School ? SchoolColor : GoogleColor;
-                        using (var back = new SolidBrush(Color.FromArgb(mine ? 34 : 16, ink))) g.FillRectangle(back, at);
+                        Color ink = Ink(e);
+                        using (var back = new SolidBrush(Color.FromArgb(mine ? e.Rest ? 22 : 34 : 16, ink))) g.FillRectangle(back, at);
                         string label = tight ? "+" + (here.Count - 1) + " " + e.Title : e.Title;
                         using (var b = new SolidBrush(mine ? ink : Color.FromArgb(120, ink))) g.DrawString(label, item, b, at, sf);
                     }
-                    if (here.Count > show && !tight)
-                        using (var b = new SolidBrush(Theme.SubText))
-                            g.DrawString(fit == 0 ? "●" : "+" + (here.Count - show) + "개", item, b, r.X + Px(fit == 0 ? 28 : 3), fit == 0 ? r.Y + Px(6) : y);
+                    // 칸이 더 낮으면 날짜 오른쪽에 이름을 적는다 (창 크기가 달라도 늘 이름이 보이게)
+                    if (fit == 0 && here.Count > 0)
+                    {
+                        var e = here[0];
+                        var at = new Rectangle(r.X + Px(26), r.Y + Px(4), r.Width - Px(27), Px(22));
+                        string label = here.Count > 1 ? "+" + (here.Count - 1) + " " + e.Title : e.Title;
+                        // 자리가 모자라면 숫자 대신 이름을 살리고, 더 있다는 것은 구석의 점으로 알린다
+                        if (here.Count > 1 && g.MeasureString(label, item).Width > at.Width)
+                        {
+                            label = e.Title;
+                            g.SmoothingMode = SmoothingMode.AntiAlias;
+                            using (var b = new SolidBrush(Theme.SubText)) g.FillEllipse(b, r.Right - Px(7), r.Y + Px(3), Px(4), Px(4));
+                            g.SmoothingMode = SmoothingMode.Default;
+                        }
+                        using (var small = Theme.Body(g.MeasureString(label, item).Width > at.Width ? 8 : 9))
+                        using (var b = new SolidBrush(mine ? Ink(e) : Color.FromArgb(120, Ink(e))))
+                        using (var cut = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.Character, LineAlignment = StringAlignment.Center })
+                            g.DrawString(label, small, b, at, cut);
+                    }
+                    else if (here.Count > show && !tight)
+                        using (var b = new SolidBrush(Theme.SubText)) g.DrawString("+" + (here.Count - show) + "개", item, b, r.X + Px(3), y);
                 }
         }
 
@@ -360,7 +385,7 @@ namespace SamDoguham
                 if (here.Count == 0) y = WordWrap.Draw(g, "일정이 없어요.", body, Theme.SubText, new RectangleF(pad, y, width, 0), StringAlignment.Near);
                 foreach (var e in here)
                 {
-                    Color ink = e.Holiday ? Red : e.School ? SchoolColor : GoogleColor;
+                    Color ink = Ink(e);
                     string when = e.School ? "학사일정" : e.AllDay ? "하루 종일"
                         : e.Start.ToString("tt h:mm", Ko) + (e.End > e.Start ? " ~ " + e.End.ToString("tt h:mm", Ko) : "");
                     float from = y;

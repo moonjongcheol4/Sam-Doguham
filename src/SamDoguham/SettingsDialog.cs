@@ -116,7 +116,7 @@ namespace SamDoguham
 
         private Control BuildSchool()
         {
-            var card = Card("우리 학교", "급식·학사일정을 보여 줄 때 쓸 학교예요. (달력·급식 화면은 다음 버전에 들어가요)", out var inside);
+            var card = Card("우리 학교", "급식과 학사일정을 보여 줄 학교예요.", out var inside);
             inside.Controls.Add(_schoolName);
             inside.Controls.Add(_schoolInfo);
             var find = Theme.FlatButton("학교 찾기", primary: true);
@@ -346,7 +346,7 @@ namespace SamDoguham
 
         private Control BuildNeis()
         {
-            var card = Card("나이스 인증키", "다음 버전의 학사일정 달력에 필요해요. 무료지만, 약관상 같이 쓸 수 없어서 각자 받아야 해요.", out var inside);
+            var card = Card("나이스 인증키", "급식과 학사일정을 보려면 필요해요. 무료지만, 약관상 같이 쓸 수 없어서 각자 받아야 해요.", out var inside);
             _neisKey.Width = Px(270);
             _neisKey.Margin = new Padding(0, Px(3), Px(2), 0);
             var save = Theme.FlatButton("저장", primary: true);

@@ -47,11 +47,18 @@ namespace SamDoguham
         /// <summary>다른 컴퓨터(데스크탑 등)에 붙여 넣는 한 줄: 웹 앱 주소#비밀 번호</summary>
         public static string PairCode() => Url + "#" + KeyVault.Get(TokenId);
 
+        internal const string NeedCode = "다른 컴퓨터에서 만든 주소 같아요. 주소 말고 연결 코드를 넣어 주세요.\n먼저 연결한 컴퓨터의 학사일정에서 [연결 바꾸기] → [다른 컴퓨터 연결]을 누르면 복사할 수 있어요.";
+
+        private class WrongTokenException : ToolboxException { public WrongTokenException(string m) : base(m) { } }
+
         /// <summary>웹 앱 주소 또는 연결 코드. 통하는지 확인한 뒤에만 저장한다.</summary>
         public static async Task ConnectAsync(string code)
         {
             Split(code, out var url, out var token);
-            await CallAsync(url, new Dictionary<string, object> { { "action", "ping" } }, token);
+            // 주소만 넣었는데 이 컴퓨터에서 코드를 복사한 적이 없으면, 다른 컴퓨터에서 만든 주소다
+            if (token == null && KeyVault.Get(TokenId).Length == 0) throw new ToolboxException(NeedCode);
+            try { await CallAsync(url, new Dictionary<string, object> { { "action", "ping" } }, token); }
+            catch (WrongTokenException) when (token == null) { throw new ToolboxException("주소만으로는 이어지지 않았어요. 다른 컴퓨터에서 만들었다면 연결 코드를 넣어 주세요.\n이 컴퓨터에서 만들었다면 [코드 복사]로 다시 붙여 넣고 '새 버전'으로 배포해 주세요."); }
             if (token != null) KeyVault.Set(TokenId, token);
             KeyVault.Set(UrlId, url);
         }
@@ -155,9 +162,9 @@ namespace SamDoguham
                 throw new ToolboxException("구글에서 답을 받지 못했어요. 배포할 때 '액세스 권한이 있는 사용자'를 '모든 사용자'로 했는지 확인해 주세요.");
             if (a["ok"] is bool ok && ok) return a;
             string why = a.ContainsKey("error") ? a["error"] as string : "";
+            if (why == "token") throw new WrongTokenException("비밀 번호가 달라요. [코드 복사]로 다시 붙여 넣고 '새 버전'으로 배포해 주세요.");
             throw new ToolboxException(
-                why == "token" ? "비밀 번호가 달라요. [코드 복사]로 다시 붙여 넣고 '새 버전'으로 배포해 주세요."
-                : why == "gone" ? "구글 캘린더에서 이미 지워진 일정이에요."
+                why == "gone" ? "구글 캘린더에서 이미 지워진 일정이에요."
                 : why == "repeat" ? "반복 일정은 구글 캘린더에서 고쳐 주세요."
                 : "구글에서 문제가 생겼어요: " + why);
         }

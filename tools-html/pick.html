@@ -585,6 +585,17 @@ $("close").onclick = () => { window.close(); setTimeout(back, 250); };
 $("fast").onclick = e => { fast = !fast; e.target.setAttribute("aria-pressed", fast); };
 $("mute").onclick = e => { muted = !muted; e.target.textContent = muted ? "소리 켜기" : "소리 끄기"; };
 $("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+/* ── 폰 리모컨: 한결이 옆에 적어 두는 remote.js를 읽는다. 켜져 있을 때만 자주 읽는다 ── */
+let turn = null, listening = false;
+window.HGREMOTE = r => {
+  listening = !!r.on;
+  // 창을 막 열었으면 방금(20초 안) 누른 것만, 열려 있었으면 새로 누른 것마다 시작한다
+  const fresh = turn === null ? Date.now() - r.turn < 20000 : r.turn > turn;
+  turn = Math.max(turn || 0, r.turn);
+  if (listening && fresh) { if (g) back(); start(); }
+};
+const peek = () => { const s = document.createElement("script"), next = () => { s.remove(); setTimeout(peek, listening ? 250 : 2000); }; s.src = "remote.js?" + Date.now(); s.onload = s.onerror = next; document.head.append(s); };
+if (location.protocol === "file:") peek();
 show(); document.fonts.load('40px "Jua"', "가1").finally(() => requestAnimationFrame(frame));
 </script>
 </body>

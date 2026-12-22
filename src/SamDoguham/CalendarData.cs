@@ -14,7 +14,8 @@ namespace SamDoguham
         public bool AllDay;
         public string Title = "";
         public bool School;           // true: 나이스 학사일정, false: 구글 캘린더
-        public bool Holiday;
+        public bool Holiday;          // 진짜 공휴일
+        public bool Rest;             // 방학·재량휴업일
         public string Id;             // 바로 연동으로 읽은 것만 (고치고 지울 때 쓴다)
         public string Memo = "";
         public bool Repeats;
