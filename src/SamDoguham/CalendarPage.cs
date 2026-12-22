@@ -25,7 +25,12 @@ namespace SamDoguham
         private readonly Canvas _grid, _side;
         private readonly Label _month = new SmoothLabel { AutoSize = false, TextAlign = ContentAlignment.MiddleCenter };
         private readonly Label _info = new SmoothLabel { Dock = DockStyle.Bottom, TextAlign = ContentAlignment.MiddleLeft };
-        private readonly Button _connect, _export, _hide;
+        private readonly Button _connect, _export, _hide, _auto;
+        private readonly Timer _timer = new Timer { Interval = 10000 };   // 10초마다 때가 됐는지만 본다
+        private static readonly int[] AutoChoices = { 1, 5, 10, 30, 0 };
+        private int _autoMinutes;
+        private bool _loading;
+        internal Action<int> SaveAuto;
         private readonly List<Tuple<Rectangle, CalEvent>> _rows = new List<Tuple<Rectangle, CalEvent>>();   // 오른쪽 목록에서 누를 수 있는 칸
         private bool _hideMine, _busy;
         internal Action<bool> SaveHide;
@@ -41,9 +46,10 @@ namespace SamDoguham
         private DateTime _loadedAt = DateTime.MinValue;
         private int _turn;
 
-        public CalendarPage(Func<School> school, Action<string> open, bool hideMine = false)
+        public CalendarPage(Func<School> school, Action<string> open, bool hideMine = false, int autoMinutes = 5)
         {
             _hideMine = hideMine;
+            _autoMinutes = autoMinutes;
             _school = school;
             _open = open;
             LoadSchool = (from, to) => Neis.ScheduleAsync(_school(), from, to, KeyVault.Get(KeyVault.Neis));
@@ -71,9 +77,22 @@ namespace SamDoguham
             _hide = Theme.FlatButton("내 일정 숨기기");
             _tip.SetToolTip(_hide, "교실 화면에 띄울 때: 학사일정만 보여요");
             _hide.Click += (s, e) => { _hideMine = !_hideMine; SaveHide?.Invoke(_hideMine); Draw(); };
-            var reload = Theme.FlatButton("다시 읽기");
+            var reload = Theme.FlatButton("새로고침");
             reload.Click += async (s, e) => await ReloadAsync();
-            bar.Controls.AddRange(new Control[] { prev, _month, next, today, add, _connect, _export, _hide, reload });
+            _auto = Theme.FlatButton(AutoLabel(_autoMinutes));
+            _tip.SetToolTip(_auto, "이 탭을 켜 두면 스스로 새로고침하는 간격");
+            var menu = new ContextMenuStrip { Font = Theme.Body(10) };
+            foreach (int m in AutoChoices)
+            {
+                int minutes = m;
+                menu.Items.Add(new ToolStripMenuItem(m == 0 ? "끄기" : m + "분마다", null, (s, e) => SetAuto(minutes)) { Tag = m });
+            }
+            menu.Opening += (s, e) => { foreach (ToolStripMenuItem i in menu.Items) i.Checked = (int)i.Tag == _autoMinutes; };
+            _auto.Click += (s, e) => menu.Show(_auto, 0, _auto.Height);
+            _timer.Tick += async (s, e) => await AutoTickAsync();
+            _timer.Start();
+            Disposed += (s, e) => { _timer.Dispose(); menu.Dispose(); };
+            bar.Controls.AddRange(new Control[] { prev, _month, next, today, add, _connect, _export, _hide, reload, _auto });
 
             _info.Height = Px(28);
             _info.ForeColor = Theme.SubText;
@@ -135,14 +154,34 @@ namespace SamDoguham
             if (DateTime.Now - _loadedAt > TimeSpan.FromMinutes(5)) await ReloadAsync();
         }
 
+        private static string AutoLabel(int minutes) => minutes <= 0 ? "자동: 끔" : "자동: " + minutes + "분";
+
+        private void SetAuto(int minutes)
+        {
+            _autoMinutes = minutes;
+            _auto.Text = AutoLabel(minutes);
+            SaveAuto?.Invoke(minutes);
+        }
+
+        /// <summary>켜 둔 채 정해진 시간이 지나면 조용히 새로고침한다. 안 보이거나 창을 내렸으면 쉰다.</summary>
+        internal async Task AutoTickAsync()
+        {
+            var form = FindForm();
+            if (_autoMinutes <= 0 || _loading || !Visible || form == null || form.WindowState == FormWindowState.Minimized) return;
+            if (DateTime.Now - _loadedAt < TimeSpan.FromMinutes(_autoMinutes)) return;
+            await ReloadAsync(true);
+        }
+
         private DateTime GridStart => _shown.AddDays(-(int)_shown.DayOfWeek);
 
-        public async Task ReloadAsync()
+        /// <param name="quiet">자동 새로고침: 화면 글을 건드리지 않고, 실패하면 보이던 일정을 그대로 둔다.</param>
+        public async Task ReloadAsync(bool quiet = false)
         {
             int turn = ++_turn;
+            _loading = true;
             DateTime from = GridStart, to = from.AddDays(42);
             _loadedAt = DateTime.Now;
-            _info.Text = "일정을 읽는 중…";
+            if (!quiet) _info.Text = "일정을 읽는 중…";
             var list = new List<CalEvent>();
             var notes = new List<string>();
 
@@ -165,6 +204,14 @@ namespace SamDoguham
             catch (Exception ex) { notes.Add("구글 캘린더: " + MainForm.Friendly(ex, "가져오지 못했어요.")); }
 
             if (turn != _turn || IsDisposed) return;   // 그사이 다른 달로 넘겼다
+            _loading = false;
+            // "연결해 주세요" 안내는 실패가 아니다
+            if (quiet && notes.Any(n => n.StartsWith("학사일정:") || n.StartsWith("구글 캘린더:")))
+            {
+                _info.Text = "자동 새로고침을 못 했어요. 보이는 일정은 이전에 읽은 것이에요.";
+                _tip.SetToolTip(_info, string.Join("\n", notes));
+                return;
+            }
             _events = list.OrderByDescending(e => e.School).ThenByDescending(e => e.AllDay).ThenBy(e => e.Start).ToList();
             _connect.Text = linked || direct ? "연결 바꾸기" : "구글 캘린더 연결";
             _export.Text = direct ? "학사일정 구글에 넣기" : "학사일정 파일 저장";
@@ -351,7 +398,7 @@ namespace SamDoguham
                     return;
                 }
                 _open(d.Url);
-                _info.Text = "구글 캘린더 화면에서 [저장]을 누른 다음, 여기로 돌아와 [다시 읽기]를 눌러 주세요.";
+                _info.Text = "구글 캘린더 화면에서 [저장]을 누른 다음, 여기로 돌아와 [새로고침]을 눌러 주세요.";
                 _loadedAt = DateTime.MinValue;
             }
         }

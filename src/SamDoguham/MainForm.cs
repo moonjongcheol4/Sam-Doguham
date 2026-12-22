@@ -423,8 +423,9 @@ namespace SamDoguham
             {
                 if (def.Id == CalendarId)
                 {
-                    if (_calendar == null) _calendar = new CalendarPage(() => _settings.School, OpenTarget, _settings.CalendarHideMine);
+                    if (_calendar == null) _calendar = new CalendarPage(() => _settings.School, OpenTarget, _settings.CalendarHideMine, _settings.CalendarRefreshMinutes);
                     _calendar.SaveHide = hide => { _settings.CalendarHideMine = hide; SaveSettingsQuiet(); };
+                    _calendar.SaveAuto = minutes => { _settings.CalendarRefreshMinutes = minutes; SaveSettingsQuiet(); };
                     var box = new Panel { Dock = DockStyle.Fill, Visible = false };
                     _calendar.Dock = DockStyle.Fill;
                     box.Controls.Add(_calendar);

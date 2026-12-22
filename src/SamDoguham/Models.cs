@@ -49,6 +49,7 @@ namespace SamDoguham
         public List<TabDef> Tabs { get; set; } = new List<TabDef>();       // 내 탭 목록 (순서·이름)
         public bool CalendarTab { get; set; }
         public bool CalendarHideMine { get; set; }                         // 학사일정 탭에서 내 일정 숨기기 (교실 화면용)
+        public int CalendarRefreshMinutes { get; set; } = 5;               // 학사일정 자동 새로고침 간격 (0 = 끔)
         public bool HomeroomTab { get; set; }                              // "담임 도구" 탭을 한 번 만들어 줬는지 (지우면 다시 안 만든다)
         public string LessonTab { get; set; } = "lesson";                   // "내 수업 자료"를 보여 줄 탭
         public Dictionary<string, string> NameOf { get; set; } = new Dictionary<string, string>(); // 내가 바꾼 이름 (id → 이름)
