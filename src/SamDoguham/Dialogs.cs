@@ -57,13 +57,13 @@ namespace SamDoguham
         }
 
         /// <summary>글자를 한 줄 입력받는다. 취소하면 null.</summary>
-        public static string Input(IWin32Window owner, string question, string initial)
+        public static string Input(IWin32Window owner, string question, string initial, int maxLength = 40)
         {
             using (var f = NewForm("한결"))
             {
                 string result = null;
                 var label = new SmoothLabel { Text = question, AutoSize = true, Font = Theme.Body(11), ForeColor = Theme.Text, Margin = new Padding(0, 0, 0, 8) };
-                var box = new TextBox { Text = initial ?? "", Width = f.LogicalToDeviceUnits(340), Font = Theme.Plain(11), MaxLength = 40 };
+                var box = new TextBox { Text = initial ?? "", Width = f.LogicalToDeviceUnits(340), Font = Theme.Plain(11), MaxLength = maxLength };
                 var row = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
                 var cancel = Theme.FlatButton("취소");
                 cancel.Click += (s, e) => f.Close();

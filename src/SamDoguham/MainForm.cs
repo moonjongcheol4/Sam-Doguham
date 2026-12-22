@@ -83,8 +83,10 @@ namespace SamDoguham
             _catalog = Store.InitialCatalog();
             _releases = Store.LoadReleaseCache();
             EnsureTabs();
+            EnsureCalendarTab();
 
             BuildLayout();
+            ShowLunchButton();
             RebuildTabs();
 
             Shown += async (s, e) =>
@@ -101,7 +103,7 @@ namespace SamDoguham
                 ShowUpdateBar();
                 await RefreshAsync(force: false);
             };
-            FormClosed += (s, e) => { _leaving = true; _memo?.Close(); };   // 적던 메모까지 저장하고 끝낸다
+            FormClosed += (s, e) => { _leaving = true; _memo?.Close(); _lunchWatch.Stop(); _lunch?.Dispose(); };   // 적던 메모까지 저장하고 끝낸다
             _auto.Tick += async (s, e) =>
             {
                 if (InTheMiddle()) { Again(1); return; }
@@ -170,6 +172,26 @@ namespace SamDoguham
         // ════════════════════════════════════════════════════════
 
         /// <summary>처음 켰을 때 기본 탭을 만든다. 예전부터 쓰던 사람에게는 '담임 도구' 탭을 한 번만 끼워 준다.</summary>
+        private const string CalendarId = "calendar";
+        private CalendarPage _calendar;
+        private LunchForm _lunch;
+        private Button _lunchButton;
+        private readonly System.Windows.Forms.Timer _lunchWatch = new System.Windows.Forms.Timer { Interval = 120 };
+        private int _away;
+
+        /// <summary>도구·바로가기를 놓을 수 있는 탭 (학사일정 탭은 달력만 보인다)</summary>
+        private IEnumerable<TabDef> TileTabs => _settings.Tabs.Where(x => x.Id != CalendarId);
+        private bool HasTileTab(string id) => id != CalendarId && HasTab(id);
+
+        private void EnsureCalendarTab()
+        {
+            if (_settings.CalendarTab) return;
+            _settings.CalendarTab = true;
+            if (HasTab(CalendarId)) return;
+            int at = _settings.Tabs.FindIndex(x => x.Id == "homeroom");
+            _settings.Tabs.Insert(at < 0 ? _settings.Tabs.Count : at + 1, new TabDef { Id = CalendarId, Name = "학사일정" });
+        }
+
         private void EnsureTabs()
         {
             if (_settings.Tabs.Count == 0)
@@ -187,18 +209,19 @@ namespace SamDoguham
 
         private bool HasTab(string id) => _settings.Tabs.Any(x => x.Id == id);
         private string FirstTab => _settings.Tabs[0].Id;
+        private string FirstTileTab => TileTabs.FirstOrDefault()?.Id ?? FirstTab;
 
         /// <summary>도구가 실제로 보일 탭 (내가 옮긴 탭 → 원래 탭 → 그 탭을 지웠으면 첫 탭)</summary>
         private string TabOf(ToolSpec t)
         {
-            if (_settings.TabOf.TryGetValue(t.Id, out var mine) && HasTab(mine)) return mine;
-            return HasTab(t.Tab) ? t.Tab : FirstTab;
+            if (_settings.TabOf.TryGetValue(t.Id, out var mine) && HasTileTab(mine)) return mine;
+            return HasTileTab(t.Tab) ? t.Tab : FirstTileTab;
         }
 
         private string TabOf(Shortcut sc)
         {
             string id = string.IsNullOrEmpty(sc.Tab) ? "mine" : sc.Tab;
-            return HasTab(id) ? id : _settings.Tabs.Last().Id;
+            return HasTileTab(id) ? id : TileTabs.LastOrDefault()?.Id ?? FirstTab;
         }
 
         private string NameOf(ToolSpec t) =>
@@ -263,8 +286,8 @@ namespace SamDoguham
             });
             m.Items.Add("◀ 왼쪽으로", null, (s, e) => MoveTab(tab, -1));
             m.Items.Add("▶ 오른쪽으로", null, (s, e) => MoveTab(tab, +1));
-            m.Items.Add("여기에 바로가기 추가", null, (s, e) => AddShortcut(tab.Id));
-            if (_settings.LessonTab != tab.Id)
+            if (tab.Id != CalendarId) m.Items.Add("여기에 바로가기 추가", null, (s, e) => AddShortcut(tab.Id));
+            if (tab.Id != CalendarId && _settings.LessonTab != tab.Id)
                 m.Items.Add("'내 수업 자료'를 이 탭에 보이기", null, (s, e) => { _settings.LessonTab = tab.Id; SaveTabs(); });
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add("탭 삭제", null, (s, e) => DeleteTab(tab));
@@ -294,14 +317,15 @@ namespace SamDoguham
         private void DeleteTab(TabDef tab)
         {
             if (_settings.Tabs.Count <= 1) { Note("탭은 하나 이상 있어야 해요."); return; }
+            if (tab.Id != CalendarId && TileTabs.Count() <= 1) { Note("도구를 담을 탭은 하나 이상 있어야 해요."); return; }
             if (!Confirm($"'{tab.Name}' 탭을 지울까요?\n안에 있던 도구와 바로가기는 지워지지 않고 다른 탭으로 옮겨져요.")) return;
             _settings.Tabs.Remove(tab);
             // 이 탭으로 옮겨 둔 기록은 지운다 → 도구는 원래 탭(없으면 첫 탭)으로 돌아감
             foreach (var key in _settings.TabOf.Where(p => p.Value == tab.Id).Select(p => p.Key).ToList())
                 _settings.TabOf.Remove(key);
             foreach (var sc in _settings.Shortcuts.Where(x => TabOf(x) == tab.Id || x.Tab == tab.Id))
-                sc.Tab = _settings.Tabs.Last().Id;
-            if (_settings.LessonTab == tab.Id) _settings.LessonTab = FirstTab;
+                sc.Tab = TileTabs.Last().Id;
+            if (_settings.LessonTab == tab.Id) _settings.LessonTab = FirstTileTab;
             if (_tab == tab.Id) _tab = FirstTab;
             SaveTabs();
         }
@@ -348,14 +372,25 @@ namespace SamDoguham
             var memo = Theme.FlatButton("메모장");
             memo.Click += (s, e) => ShowMemo();
             _tips.SetToolTip(memo, "떠 있는 메모장 열기");
+            _lunchButton = Theme.FlatButton("급식");
+            _lunchButton.AccessibleName = "급식";
+            _lunchButton.MouseEnter += (s, e) => PeekLunch();
+            _lunchButton.Click += (s, e) =>
+            {
+                if (_lunch != null && _lunch.Visible && _lunch.Pinned) { _lunch.Dismiss(); return; }
+                PeekLunch();
+                _lunch.Pin();
+                _lunch.Activate();
+            };
+            _lunchWatch.Tick += (s, e) => WatchLunch();
             // 빨간 숫자는 [새로 확인]의 오른쪽 위 모서리에 걸친다. 단추 줄 위쪽에 그만큼 자리를 둔다.
             int above = Px(6);
             buttons.Padding = Padding.Empty;
-            foreach (var b in new[] { memo, _editButton, settings, help }) b.Margin = new Padding(b.Margin.Left, above, 0, 0);
+            foreach (var b in new[] { memo, _lunchButton, _editButton, settings, help }) b.Margin = new Padding(b.Margin.Left, above, 0, 0);
             var refresh = new BadgedButton(_refreshButton, _badge, above, Px(8));
             refresh.Margin = new Padding(refresh.Margin.Left + Px(14), refresh.Margin.Top, refresh.Margin.Right, refresh.Margin.Bottom);   // 메모장 단추와 사이 띄우기
             _badge.Click += (s, e) => UpdateMenu().Show(_badge, new Point(0, _badge.Height + Px(2)));
-            buttons.Controls.AddRange(new Control[] { memo, refresh, _editButton, settings, help });
+            buttons.Controls.AddRange(new Control[] { memo, _lunchButton, refresh, _editButton, settings, help });
             header.Controls.Add(buttons);
             // 이름 오른쪽에 작은 설명. 나중에 넣은 것이 왼쪽 끝에 붙으므로 설명을 먼저 넣는다.
             var slogan = new SmoothLabel { Text = Slogan, AutoSize = true, Font = Theme.Body(10.5f), ForeColor = Theme.SubText, Dock = DockStyle.Left, Padding = new Padding(Px(6), Px(13), 0, 0) };
@@ -378,13 +413,24 @@ namespace SamDoguham
             _lessonSection.Parent = null;
             _calendarSlot.Parent = null;
             _lunchSlot.Parent = null;
+            if (_calendar != null) _calendar.Parent = null;   // 읽어 둔 일정을 그대로 쓴다
             foreach (var p in _pages.Values) p.Dispose();
             _pages.Clear();
             _areas.Clear();
 
-            string lessonTab = HasTab(_settings.LessonTab) ? _settings.LessonTab : FirstTab;
+            string lessonTab = HasTileTab(_settings.LessonTab) ? _settings.LessonTab : FirstTileTab;
             foreach (var def in _settings.Tabs)
             {
+                if (def.Id == CalendarId)
+                {
+                    if (_calendar == null) _calendar = new CalendarPage(() => _settings.School, OpenTarget);
+                    var box = new Panel { Dock = DockStyle.Fill, Visible = false };
+                    _calendar.Dock = DockStyle.Fill;
+                    box.Controls.Add(_calendar);
+                    _pages[def.Id] = box;
+                    _body.Controls.Add(box);
+                    continue;
+                }
                 var area = TileArea();
                 _areas[def.Id] = area;
 
@@ -402,7 +448,7 @@ namespace SamDoguham
                 else content = area;
 
                 Control page = content;
-                if (def.Id == FirstTab)
+                if (def.Id == FirstTileTab)
                 {
                     // 왼쪽: 도구 / 오른쪽: (1.2) 달력 / 왼쪽 아래: (1.2) 급식
                     var grid = new TableLayoutPanel { ColumnCount = 2, RowCount = 2 };
@@ -517,6 +563,7 @@ namespace SamDoguham
                 c.ForeColor = tabId == id ? Theme.Accent : Theme.SubText;
                 c.Invalidate();
             }
+            if (id == CalendarId && IsHandleCreated) _calendar?.Wake();
         }
 
         // ════════════════════════════════════════════════════════
@@ -698,6 +745,7 @@ namespace SamDoguham
         /// <summary>끌어 온 도구·바로가기를 tabId 탭의 at 타일 자리(없으면 맨 뒤)로 옮긴다.</summary>
         private void DropItem(string key, string tabId, string at)
         {
+            if (tabId == CalendarId) return;
             if (key == at) return;
             if (key.StartsWith("tool:"))
             {
@@ -757,12 +805,12 @@ namespace SamDoguham
                 }
             };
             label.AllowDrop = true;
-            label.DragOver += (s, e) => e.Effect = DragText(e) != null ? DragDropEffects.Move : DragDropEffects.None;
+            label.DragOver += (s, e) => e.Effect = DragText(e) is string k && (k.StartsWith("tab:") || tab.Id != CalendarId) ? DragDropEffects.Move : DragDropEffects.None;
             label.DragEnter += (s, e) =>
             {
                 // 타일을 끌고 탭 위에 올리면 그 탭 화면을 보여 준다
                 string key = DragText(e);
-                if (key != null && !key.StartsWith("tab:")) SelectTab(tab.Id);
+                if (key != null && !key.StartsWith("tab:") && tab.Id != CalendarId) SelectTab(tab.Id);
             };
             label.DragDrop += (s, e) =>
             {
@@ -874,7 +922,7 @@ namespace SamDoguham
         {
             var sub = new ToolStripMenuItem("다른 탭으로 옮기기");
             Theme.StyleMenu((ToolStripDropDownMenu)sub.DropDown);
-            foreach (var def in _settings.Tabs.Where(x => x.Id != current))
+            foreach (var def in TileTabs.Where(x => x.Id != current))
             {
                 var target = def;
                 sub.DropDownItems.Add(target.Name, null, (s, e) =>
@@ -1526,6 +1574,36 @@ namespace SamDoguham
             Front(_memo);
         }
 
+        // ── 급식 ───────────────────────────────────────────────
+
+        /// <summary>[급식]은 학교와 나이스 인증키를 둘 다 넣었을 때만 보인다.</summary>
+        private void ShowLunchButton()
+        {
+            bool ready = _settings.School != null && _settings.School.IsValid() && KeyVault.Has(KeyVault.Neis);
+            _lunchButton.Visible = ready;
+            if (!ready) _lunch?.Dismiss();
+        }
+
+        private void PeekLunch()
+        {
+            if (_lunch == null)
+                _lunch = new LunchForm((from, to) => Neis.MealsAsync(_settings.School, from, to, KeyVault.Get(KeyVault.Neis))) { Icon = Icon };
+            _lunch.Peek(_lunchButton.RectangleToScreen(_lunchButton.ClientRectangle));
+            _away = 0;
+            _lunchWatch.Start();
+        }
+
+        /// <summary>잠깐 띄운 급식 창은 마우스가 단추와 창을 모두 벗어나면 닫는다.</summary>
+        private void WatchLunch()
+        {
+            if (_lunch == null || !_lunch.Visible || _lunch.Pinned) { _lunchWatch.Stop(); return; }
+            var over = _lunchButton.RectangleToScreen(_lunchButton.ClientRectangle);
+            var card = _lunch.Bounds;
+            card.Inflate(0, Px(8));   // 단추에서 창으로 건너가는 틈
+            if (over.Contains(Cursor.Position) || card.Contains(Cursor.Position)) { _away = 0; return; }
+            if (++_away >= 3) { _lunchWatch.Stop(); _lunch.Dismiss(); }
+        }
+
         // ── 우리 반 명렬 ───────────────────────────────────────
 
         /// <summary>
@@ -1618,6 +1696,10 @@ namespace SamDoguham
                 d.ShowDialog(this);
                 restart = d.RestartWanted;
             }
+            // 학교나 인증키가 바뀌었을 수 있다
+            ShowLunchButton();
+            _lunch?.Forget();
+            if (_calendar != null) { var reload = _calendar.ReloadAsync(); }
             if (!restart) return;
             if (_installing) { Note("도구를 내려받는 중이라 지금은 다시 켤 수 없어요.\n글꼴은 다음에 한결을 켤 때 바뀌어요."); return; }
             try { SelfUpdate.Restart(); }
@@ -1639,6 +1721,8 @@ namespace SamDoguham
                 "· 탭을 오른쪽 클릭하면 탭 이름 바꾸기·순서·삭제, [+ 탭]으로 새 탭 만들기. (모두 내 컴퓨터에만 적용)\n" +
                 "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n" +
                 "· 켜면 저절로 새 버전을 확인해요. 업데이트가 있으면 빨간 숫자가 뜨고, 마우스를 올리면 무엇인지 나와요. 누르면 업데이트할 수 있어요.\n" +
+                "· [설정]에 우리 학교와 나이스 인증키를 넣으면 [급식] 단추가 보여요. 올리면 잠깐 뜨고, 누르면 따로 띄워 둬요.\n" +
+                "· [학사일정] 탭에서 학사일정과 구글 캘린더를 같이 보고 일정을 추가해요.\n" +
                 "· [설정]에서 윈도우를 켤 때 한결도 같이 켜지게 할 수 있어요.\n" +
                 "· [설정]에서 우리 학교·글꼴·아이콘을 고르고 AI API 키를 넣을 수 있어요. 키는 이 컴퓨터에만 암호화해서 저장돼요.\n\n" +
                 "■ '알 수 없는 게시자' 경고가 뜨면\n" +
