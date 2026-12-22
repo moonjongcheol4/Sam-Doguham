@@ -15,6 +15,9 @@ namespace SamDoguham
         public string Title = "";
         public bool School;           // true: 나이스 학사일정, false: 구글 캘린더
         public bool Holiday;
+        public string Id;             // 바로 연동으로 읽은 것만 (고치고 지울 때 쓴다)
+        public string Memo = "";
+        public bool Repeats;
 
         public bool On(DateTime day) => Start.Date <= day && (End > day || Start.Date == day);
     }

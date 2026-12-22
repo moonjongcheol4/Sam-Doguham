@@ -423,7 +423,8 @@ namespace SamDoguham
             {
                 if (def.Id == CalendarId)
                 {
-                    if (_calendar == null) _calendar = new CalendarPage(() => _settings.School, OpenTarget);
+                    if (_calendar == null) _calendar = new CalendarPage(() => _settings.School, OpenTarget, _settings.CalendarHideMine);
+                    _calendar.SaveHide = hide => { _settings.CalendarHideMine = hide; SaveSettingsQuiet(); };
                     var box = new Panel { Dock = DockStyle.Fill, Visible = false };
                     _calendar.Dock = DockStyle.Fill;
                     box.Controls.Add(_calendar);
@@ -1722,7 +1723,7 @@ namespace SamDoguham
                 "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n" +
                 "· 켜면 저절로 새 버전을 확인해요. 업데이트가 있으면 빨간 숫자가 뜨고, 마우스를 올리면 무엇인지 나와요. 누르면 업데이트할 수 있어요.\n" +
                 "· [설정]에 우리 학교와 나이스 인증키를 넣으면 [급식] 단추가 보여요. 올리면 잠깐 뜨고, 누르면 따로 띄워 둬요.\n" +
-                "· [학사일정] 탭에서 학사일정과 구글 캘린더를 같이 보고 일정을 추가해요.\n" +
+                "· [학사일정] 탭에서 학사일정과 구글 캘린더를 같이 보고 일정을 추가해요. '바로 저장'으로 연결하면 고치고 지우는 것까지 구글에 바로 반영돼요.\n" +
                 "· [설정]에서 윈도우를 켤 때 한결도 같이 켜지게 할 수 있어요.\n" +
                 "· [설정]에서 우리 학교·글꼴·아이콘을 고르고 AI API 키를 넣을 수 있어요. 키는 이 컴퓨터에만 암호화해서 저장돼요.\n\n" +
                 "■ '알 수 없는 게시자' 경고가 뜨면\n" +

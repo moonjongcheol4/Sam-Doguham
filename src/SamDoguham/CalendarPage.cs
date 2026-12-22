@@ -25,7 +25,10 @@ namespace SamDoguham
         private readonly Canvas _grid, _side;
         private readonly Label _month = new SmoothLabel { AutoSize = false, TextAlign = ContentAlignment.MiddleCenter };
         private readonly Label _info = new SmoothLabel { Dock = DockStyle.Bottom, TextAlign = ContentAlignment.MiddleLeft };
-        private readonly Button _connect;
+        private readonly Button _connect, _export, _hide;
+        private readonly List<Tuple<Rectangle, CalEvent>> _rows = new List<Tuple<Rectangle, CalEvent>>();   // 오른쪽 목록에서 누를 수 있는 칸
+        private bool _hideMine, _busy;
+        internal Action<bool> SaveHide;
         private readonly ToolTip _tip = new ToolTip();
 
         // 화면 시험에서는 인터넷 대신 가짜 자료를 넣는다
@@ -38,8 +41,9 @@ namespace SamDoguham
         private DateTime _loadedAt = DateTime.MinValue;
         private int _turn;
 
-        public CalendarPage(Func<School> school, Action<string> open)
+        public CalendarPage(Func<School> school, Action<string> open, bool hideMine = false)
         {
+            _hideMine = hideMine;
             _school = school;
             _open = open;
             LoadSchool = (from, to) => Neis.ScheduleAsync(_school(), from, to, KeyVault.Get(KeyVault.Neis));
@@ -62,12 +66,14 @@ namespace SamDoguham
             add.Click += (s, e) => AddEvent(_picked);
             _connect = Theme.FlatButton("구글 캘린더 연결");
             _connect.Click += async (s, e) => await ConnectAsync();
-            var export = Theme.FlatButton("폰으로 내보내기");
-            export.Click += async (s, e) => await ExportAsync();
-            _tip.SetToolTip(export, "올해 학사일정을 파일로 저장해서 구글 캘린더에 가져오기");
+            _export = Theme.FlatButton("학사일정 파일 저장");
+            _export.Click += async (s, e) => await ExportAsync();
+            _hide = Theme.FlatButton("내 일정 숨기기");
+            _tip.SetToolTip(_hide, "교실 화면에 띄울 때: 학사일정만 보여요");
+            _hide.Click += (s, e) => { _hideMine = !_hideMine; SaveHide?.Invoke(_hideMine); Draw(); };
             var reload = Theme.FlatButton("다시 읽기");
             reload.Click += async (s, e) => await ReloadAsync();
-            bar.Controls.AddRange(new Control[] { prev, _month, next, today, add, _connect, export, reload });
+            bar.Controls.AddRange(new Control[] { prev, _month, next, today, add, _connect, _export, _hide, reload });
 
             _info.Height = Px(28);
             _info.ForeColor = Theme.SubText;
@@ -76,6 +82,12 @@ namespace SamDoguham
 
             _side = new Canvas(PaintSide) { Dock = DockStyle.Right, Width = Px(230), AutoScroll = true };
             var gap = new Panel { Dock = DockStyle.Right, Width = Px(10) };
+            _side.MouseDown += async (s, e) =>
+            {
+                var hit = _rows.FirstOrDefault(r => r.Item1.Contains(e.Location));
+                if (hit != null && e.Button == MouseButtons.Left) await EditEventAsync(hit.Item2);
+            };
+            _side.MouseMove += (s, e) => _side.Cursor = _rows.Any(r => r.Item1.Contains(e.Location)) ? Cursors.Hand : Cursors.Default;
             _grid = new Canvas(PaintGrid) { Dock = DockStyle.Fill, TabStop = true };
             _grid.AccessibleName = "달력";
             _grid.MouseDown += (s, e) => { var d = DayAt(e.Location); if (d != null) { _grid.Focus(); Pick(d.Value); } };
@@ -142,17 +154,21 @@ namespace SamDoguham
             catch (Exception ex) { notes.Add("학사일정: " + MainForm.Friendly(ex, "가져오지 못했어요.")); }
 
             bool linked = false;
+            bool direct = GoogleLink.Linked;
             try
             {
-                string ics = await LoadGoogle();
-                if (ics != null) { linked = true; list.AddRange(CalendarData.Read(ics, from, to)); }
+                string ics = direct ? null : await LoadGoogle();
+                if (direct) { linked = true; list.AddRange(await GoogleLink.ListAsync(from, to)); }
+                else if (ics != null) { linked = true; list.AddRange(CalendarData.Read(ics, from, to)); }
                 else notes.Add("내 일정도 보려면 [구글 캘린더 연결]을 눌러 주세요.");
             }
             catch (Exception ex) { notes.Add("구글 캘린더: " + MainForm.Friendly(ex, "가져오지 못했어요.")); }
 
             if (turn != _turn || IsDisposed) return;   // 그사이 다른 달로 넘겼다
             _events = list.OrderByDescending(e => e.School).ThenByDescending(e => e.AllDay).ThenBy(e => e.Start).ToList();
-            _connect.Text = linked ? "연결 바꾸기" : "구글 캘린더 연결";
+            _connect.Text = linked || direct ? "연결 바꾸기" : "구글 캘린더 연결";
+            _export.Text = direct ? "학사일정 구글에 넣기" : "학사일정 파일 저장";
+            _tip.SetToolTip(_export, direct ? "올해 학사일정을 구글의 '학사일정 (한결)' 캘린더에 넣기 (폰에서도 보여요)" : "올해 학사일정을 파일로 저장해서 구글 캘린더에 가져오기");
             _info.Text = notes.Count > 0 ? string.Join("  ·  ", notes).Replace("\n", " ") : "초록: 학사일정 · 파랑: 구글 캘린더 · 날짜를 두 번 누르면 일정 추가";
             _tip.SetToolTip(_info, _info.Text);
             Draw();
@@ -204,9 +220,12 @@ namespace SamDoguham
         private void Draw()
         {
             _month.Text = _shown.ToString("yyyy년 M월", Ko);
+            _hide.Text = _hideMine ? "내 일정 보이기" : "내 일정 숨기기";
             _grid.Invalidate();
             _side.Invalidate();
         }
+
+        private IEnumerable<CalEvent> On(DateTime day) => _events.Where(e => (e.School || !_hideMine) && e.On(day));
 
         private int HeadHeight => Px(28);
         private int Weeks => ((int)_shown.DayOfWeek + DateTime.DaysInMonth(_shown.Year, _shown.Month) + 6) / 7;
@@ -241,7 +260,7 @@ namespace SamDoguham
                     var r = Cell(i);
                     var day = GridStart.AddDays(i);
                     bool mine = day.Month == _shown.Month;
-                    var here = _events.Where(e => e.On(day)).ToList();
+                    var here = On(day).ToList();
                     if (day == _picked) using (var b = new SolidBrush(Theme.AccentSoft)) g.FillRectangle(b, r);
                     g.DrawRectangle(line, r);
 
@@ -289,7 +308,8 @@ namespace SamDoguham
             using (var body = Theme.Body(10.5f))
             {
                 y = WordWrap.Draw(g, _picked.ToString("M월 d일 (ddd)", Ko), head, Theme.Text, new RectangleF(pad, y, width, 0), StringAlignment.Near) + Px(8);
-                var here = _events.Where(e => e.On(_picked)).ToList();
+                var here = On(_picked).ToList();
+                _rows.Clear();
                 if (here.Count == 0) y = WordWrap.Draw(g, "일정이 없어요.", body, Theme.SubText, new RectangleF(pad, y, width, 0), StringAlignment.Near);
                 foreach (var e in here)
                 {
@@ -300,6 +320,11 @@ namespace SamDoguham
                     y = WordWrap.Draw(g, when, small, ink, new RectangleF(pad + Px(9), y, width - Px(9), 0), StringAlignment.Near);
                     y = WordWrap.Draw(g, e.Title, body, Theme.Text, new RectangleF(pad + Px(9), y, width - Px(9), 0), StringAlignment.Near);
                     using (var b = new SolidBrush(ink)) g.FillRectangle(b, pad, from + Px(2), Px(3), y - from - Px(4));
+                    if (!e.School && e.Id != null)
+                    {
+                        y = WordWrap.Draw(g, e.Repeats ? "반복 일정 · 구글에서 고쳐요" : "눌러서 고치기·지우기", small, Theme.SubText, new RectangleF(pad + Px(9), y, width - Px(9), 0), StringAlignment.Near);
+                        _rows.Add(Tuple.Create(Rectangle.FromLTRB((int)pad, (int)from, (int)(pad + width), (int)y), e));
+                    }
                     y += Px(10);
                 }
             }
@@ -309,19 +334,63 @@ namespace SamDoguham
 
         // ── 일정 추가·연결·내보내기 ────────────────────────────
 
-        private void AddEvent(DateTime day)
+        private async void AddEvent(DateTime day)
         {
+            bool direct = GoogleLink.Linked;
             using (var d = new EventDialog(day))
             {
+                if (direct) d.UseDirect(GoogleLink.AddAsync);
                 if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
+                if (direct)
+                {
+                    _picked = d.Data.Start.Date;
+                    _shown = new DateTime(_picked.Year, _picked.Month, 1);
+                    Draw();
+                    await ReloadAsync();
+                    if (_hideMine) _info.Text = "구글에 저장했어요. 지금은 [내 일정 숨기기] 상태라 달력에는 안 보여요.";
+                    return;
+                }
                 _open(d.Url);
                 _info.Text = "구글 캘린더 화면에서 [저장]을 누른 다음, 여기로 돌아와 [다시 읽기]를 눌러 주세요.";
                 _loadedAt = DateTime.MinValue;
             }
         }
 
+        private async Task EditEventAsync(CalEvent e)
+        {
+            if (e.Repeats) { Dialogs.Ask(FindForm(), "반복 일정은 실수로 전부 바뀔 수 있어서\n구글 캘린더에서 고쳐 주세요.", "확인"); return; }
+            using (var d = new EventDialog(e.Start.Date))
+            {
+                d.Load(e, data => GoogleLink.ChangeAsync(e.Id, data), () => GoogleLink.RemoveAsync(e.Id));
+                if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
+                await ReloadAsync();
+            }
+        }
+
         private async Task ConnectAsync()
         {
+            if (GoogleLink.Linked)
+            {
+                int c = Dialogs.Ask(FindForm(), "구글 캘린더와 바로 연동돼 있어요.", "다른 컴퓨터 연결", "다시 설정", "연결 끊기", "취소");
+                if (c == 0)
+                {
+                    if (Dialogs.Ask(FindForm(), "연결 코드를 복사해서 다른 컴퓨터의\n[구글 캘린더 연결] → [바로 저장] 칸에 붙여 넣어요.\n\n이 코드는 비밀번호와 같아요.\n나만 보는 곳으로 옮기고, 옮긴 뒤에는 지워 주세요.", "연결 코드 복사", "취소") != 0) return;
+                    try { Clipboard.SetText(GoogleLink.PairCode()); _info.Text = "연결 코드를 복사했어요."; }
+                    catch (Exception) { _info.Text = "복사하지 못했어요. 다시 눌러 주세요."; }
+                }
+                else if (c == 2)
+                {
+                    try { GoogleLink.Disconnect(); } catch (Exception) { _info.Text = "연결을 끊지 못했어요."; return; }
+                    await ReloadAsync();
+                }
+                else if (c == 1) await SetupDirectAsync();
+                return;
+            }
+            int how = Dialogs.Ask(FindForm(), "어떻게 연결할까요?\n\n바로 저장: 한결에서 추가·수정·삭제하면\n구글에 바로 반영돼요. (처음 설정 5분쯤)\n\n보기만: 구글 일정을 보여 주기만 해요.",
+                "바로 저장 (추천)", "보기만", "취소");
+            if (how == 0) { await SetupDirectAsync(); return; }
+            if (how != 1) return;
+
             bool linked = KeyVault.Has(GoogleId);
             if (linked)
             {
@@ -352,7 +421,23 @@ namespace SamDoguham
             await ReloadAsync();
         }
 
+        private async Task SetupDirectAsync()
+        {
+            using (var d = new GoogleLinkDialog(_open))
+                if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
+            await ReloadAsync();
+        }
+
         private async Task ExportAsync()
+        {
+            if (_busy) return;
+            _busy = true;
+            _export.Enabled = false;
+            try { await ExportCoreAsync(); }
+            finally { _busy = false; _export.Enabled = true; }
+        }
+
+        private async Task ExportCoreAsync()
         {
             // 학년도: 3월 ~ 다음 해 2월
             int year = _shown.Month >= 3 ? _shown.Year : _shown.Year - 1;
@@ -361,6 +446,14 @@ namespace SamDoguham
             {
                 var events = await LoadSchool(new DateTime(year, 3, 1), new DateTime(year + 1, 3, 1).AddDays(-1));
                 if (events.Count == 0) { _info.Text = year + "학년도 학사일정이 아직 나이스에 없어요."; return; }
+                if (GoogleLink.Linked)
+                {
+                    if (Dialogs.Ask(FindForm(), $"{year}학년도 학사일정 {events.Count}개를\n구글의 '학사일정 (한결)' 캘린더에 넣을까요?\n\n이미 넣은 것은 건너뛰어요.", "넣기", "취소") != 0) { _info.Text = ""; return; }
+                    _info.Text = "구글에 넣는 중… (1분 정도 걸릴 수 있어요)";
+                    var done = await GoogleLink.SchoolAsync(events);
+                    _info.Text = $"새로 {done.Item1}개를 넣었어요. 이미 있던 {done.Item2}개는 건너뛰었어요.";
+                    return;
+                }
                 using (var d = new SaveFileDialog { Filter = "캘린더 파일 (*.ics)|*.ics", FileName = year + "학년도 학사일정.ics" })
                 {
                     if (d.ShowDialog(FindForm()) != DialogResult.OK) { _info.Text = ""; return; }
@@ -370,7 +463,7 @@ namespace SamDoguham
                 if (Dialogs.Ask(FindForm(), $"학사일정 {events.Count}개를 파일로 저장했어요.\n\n구글 캘린더의 [설정] → [가져오기 및 내보내기]에서\n이 파일을 고르면 폰에서도 보여요.\n\n'학사일정' 캘린더를 새로 만들어 거기에 넣으면\n나중에 통째로 지우기 쉬워요.\n\n가져온 뒤에는 달력에 같은 일정이\n두 번(초록·파랑) 보이는 게 정상이에요.",
                     "가져오기 화면 열기", "나중에") == 0) _open("https://calendar.google.com/calendar/r/settings/export");
             }
-            catch (Exception ex) { _info.Text = MainForm.Friendly(ex, "내보내지 못했어요.").Replace("\n", " "); }
+            catch (Exception ex) { _info.Text = MainForm.Friendly(ex, GoogleLink.Linked ? "구글에 넣지 못했어요." : "내보내지 못했어요.").Replace("\n", " "); }
         }
     }
 
@@ -385,6 +478,64 @@ namespace SamDoguham
         private readonly Label _warn = new SmoothLabel { AutoSize = true, ForeColor = Theme.Notice };
 
         public string Url { get; private set; }
+        public EventData Data { get; private set; }
+        private Func<EventData, Task> _send;
+        private Func<Task> _remove;
+        private readonly Button _ok = Theme.FlatButton("구글 캘린더에서 저장하기", true);
+        internal readonly Button Delete = Theme.FlatButton("삭제");
+        private bool _sending;
+
+        /// <summary>바로 연동: 창에서 바로 구글에 보낸다. 실패하면 창이 남아 적은 것이 안 사라진다.</summary>
+        public void UseDirect(Func<EventData, Task> send) { _send = send; _ok.Text = "저장"; }
+
+        /// <summary>이미 있는 일정 고치기·지우기</summary>
+        public void Load(CalEvent e, Func<EventData, Task> change, Func<Task> remove)
+        {
+            UseDirect(change);
+            _remove = remove;
+            Text = "일정 고치기";
+            Delete.Visible = true;
+            TitleBox.MaxLength = Math.Max(60, e.Title.Length);
+            Memo.MaxLength = Math.Max(120, e.Memo.Length);
+            TitleBox.Text = e.Title;
+            Memo.Text = e.Memo;
+            AllDay.Checked = e.AllDay;
+            if (!e.AllDay) { From.Value = DateTime.Today + e.Start.TimeOfDay; To.Value = DateTime.Today + e.End.TimeOfDay; }
+            // 여러 날짜에 걸친 일정은 여기서 고치면 하루로 줄어들 수 있어서 지우기만
+            if (e.End > (e.AllDay ? e.Start.AddDays(1) : e.Start.Date.AddDays(1)))
+            {
+                _ok.Enabled = false;
+                _warn.Text = "여러 날짜 일정은 구글에서 고쳐요.";
+            }
+        }
+
+        private async Task SendAsync(Func<Task> work, string doing)
+        {
+            _sending = true;
+            bool could = _ok.Enabled;
+            _ok.Enabled = Delete.Enabled = false;
+            _warn.Text = doing;
+            try
+            {
+                await work();
+                _sending = false;
+                if (!IsDisposed) DialogResult = DialogResult.OK;
+            }
+            catch (Exception ex)
+            {
+                _sending = false;
+                if (IsDisposed) return;
+                _warn.Text = MainForm.Friendly(ex, "구글에 보내지 못했어요.").Replace("\n", " ");
+                _ok.Enabled = could;
+                Delete.Enabled = true;
+            }
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (_sending) e.Cancel = true;   // 보내는 중에는 닫지 않는다 (두 번 저장하지 않게)
+            base.OnFormClosing(e);
+        }
 
         private static DateTimePicker Clock(int hour) => new DateTimePicker
         {
@@ -423,17 +574,23 @@ namespace SamDoguham
             AllDay.CheckedChanged += (s, e) => Enable();
             Enable();
 
-            var ok = Theme.FlatButton("구글 캘린더에서 저장하기", true);
             var cancel = Theme.FlatButton("취소");
             cancel.DialogResult = DialogResult.Cancel;
-            ok.Click += (s, e) => Accept();
+            _ok.Click += (s, e) => Accept();
+            Delete.Visible = false;
+            Delete.Click += async (s, e) =>
+            {
+                if (Dialogs.Ask(this, "이 일정을 구글 캘린더에서 지울까요?\n폰에서도 사라져요.", "지우기", "취소") == 0)
+                    await SendAsync(_remove, "지우는 중…");
+            };
             var row = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
             row.Controls.Add(cancel);
-            row.Controls.Add(ok);
+            row.Controls.Add(_ok);
+            row.Controls.Add(Delete);
             Put(row, 18, 270, 384, 44);
             CancelButton = cancel;
             Shown += (s, e) => TitleBox.Focus();
-            TitleBox.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; BeginInvoke(new Action(() => Accept())); } };
+            TitleBox.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; BeginInvoke(new Action(() => { if (_ok.Enabled) Accept(); })); } };
         }
 
         private static int Px(int n) => Theme.Px(n);
@@ -441,11 +598,14 @@ namespace SamDoguham
         internal bool Accept()
         {
             string title = TitleBox.Text.Trim();
+            if (_sending) return false;
             if (title.Length == 0) { _warn.Text = "제목을 적어 주세요."; return false; }
             var date = Day.Value.Date;
             var start = date + From.Value.TimeOfDay;
             var end = date + To.Value.TimeOfDay;
             if (!AllDay.Checked && end <= start) { _warn.Text = "끝나는 시간이 시작보다 뒤여야 해요."; return false; }
+            Data = new EventData { Title = title, Memo = Memo.Text.Trim(), AllDay = AllDay.Checked, Start = AllDay.Checked ? date : start, End = AllDay.Checked ? date : end };
+            if (_send != null) { var sending = SendAsync(() => _send(Data), "저장하는 중…"); return true; }
             Url = AllDay.Checked ? CalendarData.AddUrl(title, date, date, true, Memo.Text) : CalendarData.AddUrl(title, start, end, false, Memo.Text);
             DialogResult = DialogResult.OK;
             return true;
