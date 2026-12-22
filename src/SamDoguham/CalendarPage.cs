@@ -90,7 +90,7 @@ namespace SamDoguham
             Draw();
         }
 
-        private int Px(int n) => LogicalToDeviceUnits(n);
+        private static int Px(int n) => Theme.Px(n);
 
         private class Canvas : Panel
         {
@@ -256,7 +256,7 @@ namespace SamDoguham
                         : !mine ? Theme.Hex("#A8ADA9")
                         : day.DayOfWeek == DayOfWeek.Sunday || here.Any(e => e.Holiday) ? Red : Theme.Text;
                     using (var b = new SolidBrush(color))
-                    using (var mid = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    using (var mid = new StringFormat(StringFormatFlags.NoWrap | StringFormatFlags.NoClip) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                         g.DrawString(day.Day.ToString(), num, b, new RectangleF(r.X + Px(3), r.Y + Px(4), Px(22), Px(22)), mid);
 
                     int tall = (int)Math.Ceiling(item.GetHeight(g)) + Px(3);
@@ -436,7 +436,7 @@ namespace SamDoguham
             TitleBox.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; BeginInvoke(new Action(() => Accept())); } };
         }
 
-        private int Px(int n) => LogicalToDeviceUnits(n);
+        private static int Px(int n) => Theme.Px(n);
 
         internal bool Accept()
         {

@@ -111,6 +111,17 @@ namespace SamDoguham
         public static void DrawTitleText(Graphics g, string text, float size, RectangleF r, Color color) =>
             DrawText(g, text, Current, size, true, r, color, StringAlignment.Center);
 
+        private static float _scale;
+
+        /// <summary>윈도우 화면 배율(125%, 150%…)에 맞춘 크기. pt 글꼴이 커지는 만큼 칸도 키운다.
+        /// (.NET Framework의 LogicalToDeviceUnits는 app.config가 없으면 배율을 반영하지 않는다.)</summary>
+        public static int Px(int n)
+        {
+            if (_scale == 0)
+                using (var g = Graphics.FromHwnd(IntPtr.Zero)) _scale = g.DpiY / 96f;
+            return (int)Math.Round(n * _scale);
+        }
+
         public static Font Plain(float size, bool bold = false) =>
             new Font("맑은 고딕", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
 

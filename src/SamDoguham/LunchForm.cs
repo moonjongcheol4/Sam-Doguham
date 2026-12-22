@@ -42,7 +42,7 @@ namespace SamDoguham
             Size = new Size(Px(270), Px(240));
         }
 
-        private int Px(int n) => LogicalToDeviceUnits(n);
+        private static int Px(int n) => Theme.Px(n);
 
         // 마우스만 올렸을 때는 적던 곳의 커서를 뺏지 않는다
         protected override bool ShowWithoutActivation => true;
