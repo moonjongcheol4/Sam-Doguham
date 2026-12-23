@@ -40,6 +40,12 @@ namespace SamDoguham
 
         private class Spot { public RectangleF Box; public string Text; public bool Main, On; public Action Click; }
 
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            Awake.Keep(this, ref m);   // 설정·안내 창이 떠 있어도 누르고 옮길 수 있게
+        }
+
         public TimerForm()
         {
             Text = "타이머";

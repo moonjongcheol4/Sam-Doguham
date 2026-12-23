@@ -176,6 +176,7 @@ namespace SamDoguham
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
+            Awake.Keep(this, ref m);   // 설정·안내 창이 떠 있어도 누르고 옮길 수 있게
             if (m.Msg != 0x84 || _book == null || _book.Folded) return;   // WM_NCHITTEST
             int at = unchecked((int)(long)m.LParam);
             var p = PointToClient(new Point((short)(at & 0xFFFF), (short)(at >> 16)));
