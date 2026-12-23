@@ -52,6 +52,12 @@ namespace SamDoguham
             get { var p = base.CreateParams; p.ClassStyle |= 0x20000; p.ExStyle |= 0x80; return p; }   // 그림자, Alt+Tab에서 빼기
         }
 
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            Awake.Keep(this, ref m);   // 설정·안내 창이 떠 있어도 누르고 옮길 수 있게
+        }
+
         /// <summary>단추 바로 아래에 잠깐 띄운다. 이미 따로 떠 있으면 그대로 둔다.</summary>
         public void Peek(Rectangle button)
         {
