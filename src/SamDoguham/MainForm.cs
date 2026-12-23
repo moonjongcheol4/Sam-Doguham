@@ -597,6 +597,7 @@ namespace SamDoguham
         {
             new ToolSpec { Id = "timer", Name = "타이머", Desc = "수업 시간 재기", Tab = "lesson", Kind = "inside", Color = "#2F6FB5", Icon = "T:타" },
             new ToolSpec { Id = "pick", Name = "뽑기", Desc = "번호·이름·모둠 뽑기", Tab = "lesson", Kind = "inside", Color = "#D8503F", Icon = "T:뽑" },
+            new ToolSpec { Id = "egg", Name = "알깨기", Desc = "칭찬으로 함께 키우기", Tab = "lesson", Kind = "inside", Color = "#C98512", Icon = "T:알" },
             new ToolSpec { Id = "class", Name = "우리 반 명렬", Desc = "담임 도구가 같이 쓰는 명단", Tab = "homeroom", Kind = "inside", Color = "#4A6FA5", Icon = "T:명" },
             new ToolSpec { Id = "seat", Name = "자리 바꾸기", Desc = "짝·자리 랜덤 배치", Tab = "homeroom", Kind = "inside", Color = "#8A6A3B", Icon = "T:자" },
             new ToolSpec { Id = "photo", Name = "사진관", Desc = "우리 반·수업 기념사진", Tab = "homeroom", Kind = "inside", Color = "#E0567A", Icon = "T:사" }
@@ -991,6 +992,7 @@ namespace SamDoguham
             if (t.Id == "timer" && t.Kind == "inside") { ShowTimer(); return; }
             if (t.Id == "pick" && t.Kind == "inside") { ShowPage(PickPage.Pick, t); return; }
             if (t.Id == "photo" && t.Kind == "inside") { ShowPhoto(t); return; }
+            if (t.Id == "egg" && t.Kind == "inside") { ShowEgg(t); return; }
             if (t.Id == "class" && t.Kind == "inside") { ShowClass(); return; }
             if (t.Id == "attendance" && AttendBook.Ready) { WithClass(ShowLink); return; }   // 폰에서 쓰는 앱이라 여기서는 잇기 QR이나 오늘 출결을 띄운다
             if (t.Id == "seat" && t.Kind == "inside") { WithClass(() => { _class.WritePage(); ShowPage(PickPage.Seat, t); }); return; }
@@ -1678,6 +1680,13 @@ namespace SamDoguham
         {
             try { PickPage.OpenApp(PhotoServer.Start()); }
             catch (Exception) { Note($"'{NameOf(t)}'을(를) 열지 못했어요. 백신이나 학교 PC의 실행 제한 때문일 수 있어요."); }
+        }
+
+        /// <summary>알깨기: 학급이 함께 키우는 알 도감</summary>
+        private void ShowEgg(ToolSpec t)
+        {
+            try { PickPage.OpenEgg(); }
+            catch (Exception) { Note($"'{NameOf(t)}' 화면을 열지 못했어요. 백신이나 학교 PC의 실행 제한 때문일 수 있어요."); }
         }
 
         /// <summary>숨었거나 줄어든 한결 큰 창을 다시 앞으로</summary>

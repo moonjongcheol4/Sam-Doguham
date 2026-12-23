@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -26,6 +27,31 @@ namespace SamDoguham
                 File.WriteAllText(FilePath, page, new UTF8Encoding(false));
             }
             OpenApp(new Uri(FilePath).AbsoluteUri);
+        }
+
+        /// <summary>
+        /// 알깨기: 화면 파일(tools-html/egg) 여러 개를 한 폴더에 풀어 띄운다.
+        /// 학급 기록은 엣지가 이 컴퓨터에 보관하므로 여기서 파일을 새로 풀어도 그대로 남는다.
+        /// </summary>
+        public static void OpenEgg()
+        {
+            const string head = "SamDoguham.egg.";
+            string folder = Path.Combine(Store.Root, "egg");
+            Directory.CreateDirectory(folder);
+            var exe = typeof(PickPage).Assembly;
+            foreach (string name in exe.GetManifestResourceNames())
+            {
+                if (!name.StartsWith(head, StringComparison.Ordinal)) continue;
+                string file = Path.Combine(folder, name.Substring(head.Length));
+                using (var s = exe.GetManifestResourceStream(name))
+                using (var m = new MemoryStream())
+                {
+                    s.CopyTo(m);
+                    byte[] now = m.ToArray();
+                    if (!File.Exists(file) || !File.ReadAllBytes(file).SequenceEqual(now)) File.WriteAllBytes(file, now);
+                }
+            }
+            OpenApp(new Uri(Path.Combine(folder, "index.html")).AbsoluteUri);
         }
 
         /// <summary>주소를 엣지의 앱 창(주소창 없는 창)으로 띄운다. 엣지가 없거나 막혀 있으면 기본 브라우저로.</summary>

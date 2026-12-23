@@ -52,6 +52,8 @@
     <EmbeddedResource Include="..\..\tools.json" LogicalName="SamDoguham.tools.json" Link="tools.json" />
     <!-- 인생네컷 화면 (PhotoServer가 127.0.0.1에서 보여 준다) -->
     <EmbeddedResource Include="..\..\tools-html\photo\*.*" LogicalName="SamDoguham.photo.%(Filename)%(Extension)" Link="photo\%(Filename)%(Extension)" WithCulture="false" />
+    <!-- 알깨기 화면 (PickPage.OpenEgg가 한 폴더에 풀어서 연다) -->
+    <EmbeddedResource Include="..\..\tools-html\egg\*.*" LogicalName="SamDoguham.egg.%(Filename)%(Extension)" Link="egg\%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
 </Project>
