@@ -71,6 +71,9 @@ namespace SamDoguham
             }
         }
 
+        /// <summary>알깨기 화면의 주소 (서버와 열쇠는 사진관과 같이 쓴다)</summary>
+        public static string StartEgg() => Start().Replace("/#k=", "/egg/#k=");
+
         private static async Task AcceptLoop()
         {
             while (true)
@@ -195,11 +198,21 @@ namespace SamDoguham
             if (!path.StartsWith("/api/")) return req.Method == "GET" ? Static(path) : Reply.Error(405, "method");
 
             req.Headers.TryGetValue("X-Hangyeol", out var key);
-            if (string.IsNullOrEmpty(key) || !SameText(key, _key)) return Reply.Error(403, "열쇠가 맞지 않아요. 한결에서 사진관을 다시 열어 주세요.");
+            if (string.IsNullOrEmpty(key) || !SameText(key, _key)) return Reply.Error(403, "열쇠가 맞지 않아요. 한결에서 다시 열어 주세요.");
 
             var parts = path.Substring(5).Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
             lock (Gate)
             {
+                if (parts.Length >= 1 && parts[0] == "egg")   // 알깨기 기록
+                {
+                    if (parts.Length == 1 && req.Method == "GET") return Reply.Json(EggBook.ReadAll());
+                    if (parts.Length == 3 && req.Method == "PUT")
+                    {
+                        string wrong = EggBook.Save(parts[1], parts[2], req.Body);
+                        return wrong == null ? Reply.Json("{\"ok\":true}") : Reply.Error(400, wrong);
+                    }
+                    return Reply.Error(404, "not found");
+                }
                 if (parts.Length == 1 && parts[0] == "info" && req.Method == "GET") return Info();
                 if (parts.Length >= 1 && parts[0] == "activities")
                 {
@@ -240,6 +253,9 @@ namespace SamDoguham
 
         private static Reply Static(string path)
         {
+            // 알깨기 화면은 /egg/ 아래에 있다
+            string set = "photo";
+            if (path.StartsWith("/egg/")) { set = "egg"; path = path.Substring(4); }
             if (path == "/") path = "/index.html";
             string name = path.TrimStart('/');
             if (name.Contains("/") || name.Contains("\\") || name.Contains("..")) return Reply.Error(404, "not found");
@@ -253,7 +269,7 @@ namespace SamDoguham
                 if (!AppFont.All.Any(f => f.Regular == name || f.Bold == name)) return Reply.Error(404, "not found");
                 body = AppFont.Read(name);
             }
-            else if (DevFolder != null)
+            else if (DevFolder != null && set == "photo")
             {
                 string file = Path.Combine(DevFolder, name);
                 if (!File.Exists(file)) return Reply.Error(404, "not found");
@@ -261,7 +277,7 @@ namespace SamDoguham
             }
             else
             {
-                using (var s = typeof(PhotoServer).Assembly.GetManifestResourceStream("SamDoguham.photo." + name))
+                using (var s = typeof(PhotoServer).Assembly.GetManifestResourceStream("SamDoguham." + set + "." + name))
                 {
                     if (s == null) return Reply.Error(404, "not found");
                     using (var ms = new MemoryStream()) { s.CopyTo(ms); body = ms.ToArray(); }

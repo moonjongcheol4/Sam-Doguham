@@ -1,5 +1,5 @@
-COL=dict(sam="#2F6F5E",qr="#1F7A80",pdf="#C2453B",neis="#217346",gong="#2C3E66",han="#2B63C4",att="#25795A",odab="#7A5AA6",sci="#B5781F",timer="#2F6FB5",pick="#D8503F",seat="#8A6A3B",cls="#4A6FA5",photo="#E0567A")
-NAME=dict(sam="한결",qr="QR 바로가기",pdf="PDF 도구함",neis="성적 분석",gong="공문 도우미",han="한글 도우미",att="체험학습 출석체크",odab="오답노트",sci="나만의 과학실",timer="타이머",pick="뽑기",seat="자리 바꾸기",cls="우리 반 명렬",photo="사진관")
+COL=dict(sam="#2F6F5E",qr="#1F7A80",pdf="#C2453B",neis="#217346",gong="#2C3E66",han="#2B63C4",att="#25795A",odab="#7A5AA6",sci="#B5781F",timer="#2F6FB5",pick="#D8503F",seat="#8A6A3B",cls="#4A6FA5",photo="#E0567A",egg="#C98512")
+NAME=dict(sam="한결",qr="QR 바로가기",pdf="PDF 도구함",neis="성적 분석",gong="공문 도우미",han="한글 도우미",att="체험학습 출석체크",odab="오답노트",sci="나만의 과학실",timer="타이머",pick="뽑기",seat="자리 바꾸기",cls="우리 반 명렬",photo="사진관",egg="알깨기")
 def mix(a,b,t):
     f=lambda s:[int(s[i:i+2],16) for i in (1,3,5)]
     return "#"+"".join("%02X"%round(x*(1-t)+y*t) for x,y in zip(f(a),f(b)))
@@ -41,6 +41,7 @@ def B(k):
     'pick':rc(12,38,72,50,11,c)+rc(12,38,72,14,7,d)+rc(24,42,48,6,3,"#5A1E16")+'<g transform="rotate(-12 34 26)">'+rc(22,6,23,38,4,W)+ci(33.5,21,6.5,Y)+'</g><g transform="rotate(11 62 26)">'+rc(51,8,23,36,4,mix(c,W,.82))+ci(62.5,22,6.5,"#4DA8FF")+'</g>'+rc(12,46,72,42,11,c)+ln("M40 60 Q40 54 48 54 Q56 54 56 60.5 Q56 65 48 68 V71",W,6)+ci(48,79.5,3.8,W),
     'seat':ci(48,27,19,"#4DA8FF")+ci(40,21,7.5,W)+ci(56,21,7.5,W)+ci(41.5,22,3.6,INK)+ci(54.5,22,3.6,INK)+rc(14,62,9,28,4,d)+rc(73,62,9,28,4,d)+rc(5,40,86,28,9,"#FFF1CF")+rc(5,58,86,12,6,"#D2AF72")+ln("M30 52 H62 M55 46 L62 52 L55 58",R,5),
     'photo':photo_B(c,mix(c,"#000000",.25),mix(c,W,.5)),
+    'egg':egg_B(c),
     'cls':rc(13,12,70,78,11,c)+rc(21,22,54,60,5,W)+rc(33,5,30,16,6,d)+rc(41,9,14,5,2.5,Y)+"".join(ci(32,y,5.2,q)+ln(f"M44 {y} H66",mix(c,W,.45),5) for y,q in ((36,"#4DA8FF"),(52,Y),(68,"#E5484D"))),
     }[k]
 def face(x,y,s=1,c=INK,ch=None):
@@ -63,6 +64,7 @@ def C(k):
     'pick':'<g transform="rotate(-12 36 32)">'+rc(26,14,20,32,4,W)+ci(36,26,5.5,Y)+'</g><g transform="rotate(12 60 32)">'+rc(50,15,20,30,4,W)+ci(60,27,5.5,"#4DA8FF")+'</g>'+rc(18,42,60,38,12,c)+rc(18,42,60,8,4,d)+face(48,60,1.1,W,mix(c,"#FFD0C8",.6)),
     'seat':rc(24,64,8,17,4,d)+rc(64,64,8,17,4,d)+ci(48,35,18,"#FFC84A")+face(48,33,1.05,INK,ch)+rc(14,48,68,20,8,c)+rc(14,48,68,9,4.5,mix(c,W,.35)),
     'photo':photo_C(c),
+    'egg':egg_C(c),
     'cls':rc(20,19,56,62,11,c)+rc(35,12,26,13,5,d)+rc(43,15,10,4.5,2.2,Y)+face(48,44,1.1,W,mix(c,ch,.6))+ln("M32 65 H64",W,5)+ln("M32 73 H52",l,4),
     }[k]
 # 사진관: 기울어진 네 칸 사진 띠 (뒤에 한 장 더, 반짝 별)
@@ -75,4 +77,14 @@ def photo_C(c):
     cells="".join(rc(34,16+i*16.5,28,13.5,3.5,W if i!=1 else "#FFF0C2") for i in range(4))
     return ('<g transform="rotate(-7 48 48)">'+rc(28,10,40,76,9,c)+cells+face(48,36.5,.62,INK,None)+'</g>'
             +pa("M74 12 L76.8 19.5 L84.3 22.3 L76.8 25.1 L74 32.6 L71.2 25.1 L63.7 22.3 L71.2 19.5 Z",Y))
+# 알깨기: 금 간 알에서 내다보는 병아리 / 웃는 알
+EGG_NEST="M8 72 Q48 62 88 72 Q84 92 48 92 Q12 92 8 72 Z"
+def egg_B(c):
+    d=mix(c,"#000000",.35);s="#F6E3C8"
+    return (ci(48,33,21,Y)+ci(41,30,3.6,INK)+ci(57,30,3.6,INK)+pa("M43 37 H55 L49 45 Z","#E8792B")
+            +pa("M20 50 L29 41 L37 50 L46 40 L55 50 L64 41 L76 50 Q78 84 48 84 Q18 84 20 50 Z",s)+pa("M64 41 L76 50 Q78 84 48 84 Q70 78 64 41 Z","#E3C49C")
+            +pa("M29 20 Q34 5 49 5 Q64 6 68 20 L61 15 L55 23 L48 15 L41 23 L35 15 Z",s)+pa(EGG_NEST,c)+ln("M16 78 Q48 70 80 78 M22 85 Q48 79 74 85",d,4))
+def egg_C(c):
+    return (pa("M48 14 C66 14 76 40 76 56 C76 72 64 82 48 82 C32 82 20 72 20 56 C20 40 30 14 48 14 Z",c)+pa("M22 46 L31 38 L39 47 L48 37 L57 47 L65 38 L74 46 L72.500 38 L65 31 L57 40 L48 30 L39 40 L31 31 L23.500 38 Z",W)
+            +face(48,60,1.1,W,mix(c,"#FF9C8F",.7)))
 def svg(f,k,s,extra=""): return f'<svg viewBox="0 0 96 96" width="{s}" height="{s}" {extra}>{f(k)}</svg>'
