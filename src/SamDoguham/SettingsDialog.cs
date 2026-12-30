@@ -67,6 +67,7 @@ namespace SamDoguham
             body.Controls.Add(BuildAi());
             body.Controls.Add(BuildIcons());
             body.Controls.Add(BuildFont());
+            body.Controls.Add(BuildAlarm());
             body.Controls.Add(BuildSchool());
             body.Controls.Add(BuildStartup());
             Controls.Add(body);
@@ -111,12 +112,54 @@ namespace SamDoguham
         }
 
         // ════════════════════════════════════════════════════════
+        //  일정 알림
+        // ════════════════════════════════════════════════════════
+
+        private Control BuildAlarm()
+        {
+            var card = Card("일정 알림", "학사일정과 구글 캘린더 일정을 화면 오른쪽 아래에 알려 줘요.\n제목 앞에 !를 붙인 일정은 가운데에 크게 떠요. 이 컴퓨터에만 적용돼요.", out var inside);
+            var minutes = new[] { 5, 10, 30, 60 };
+            var before = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.Plain(10), Width = Px(130), Margin = new Padding(Px(8), Px(3), 0, 0), AccessibleName = "몇 분 전에 알릴지" };
+            before.Items.AddRange(minutes.Select(m => (object)(m == 60 ? "1시간 전" : m + "분 전")).ToArray());
+            before.SelectedIndex = Math.Max(0, Array.IndexOf(minutes, _settings.AlarmBefore));
+            var toggle = Theme.FlatButton("");
+            var state = new SmoothLabel { AutoSize = true, Font = Theme.Body(10.5f, true), Margin = new Padding(Px(8), Px(8), 0, 0) };
+            CheckBox Box(string text, bool on, Action<bool> set)
+            {
+                var b = new CheckBox { Text = text, AutoSize = true, Checked = on, Margin = new Padding(0, Px(6), 0, 0) };
+                b.CheckedChanged += (s, e) => { set(b.Checked); _save(); };
+                return b;
+            }
+            var time = new SmoothLabel { Text = "시각이 있는 일정은", AutoSize = true, Margin = new Padding(0, Px(8), 0, 0) };
+            var rows = new Control[]
+            {
+                Row(time, before),
+                Box("한결을 처음 켰을 때 오늘 일정 모아 보기", _settings.AlarmMorning, v => _settings.AlarmMorning = v),
+                Box("TV에 같은 화면을 비추거나 전체 화면일 때는 모아 두기", _settings.AlarmQuiet, v => _settings.AlarmQuiet = v),
+            };
+            before.SelectedIndexChanged += (s, e) => { _settings.AlarmBefore = minutes[before.SelectedIndex]; _save(); };
+            void Look()
+            {
+                bool on = _settings.AlarmOn;
+                toggle.Text = on ? "끄기" : "켜기";
+                state.Text = on ? "켜져 있어요" : "꺼져 있어요";
+                state.ForeColor = on ? Theme.Accent : Theme.SubText;
+                foreach (var r in rows) r.Enabled = on;
+            }
+            toggle.Click += (s, e) => { _settings.AlarmOn = !_settings.AlarmOn; if (!_save()) _settings.AlarmOn = !_settings.AlarmOn; Look(); };
+            Look();
+            inside.Controls.Add(Row(toggle, state));
+            foreach (var r in rows) inside.Controls.Add(r);
+            return card;
+        }
+
+        // ════════════════════════════════════════════════════════
         //  ① 우리 학교
         // ════════════════════════════════════════════════════════
 
         private Control BuildSchool()
         {
-            var card = Card("우리 학교", "급식·학사일정을 보여 줄 때 쓸 학교예요. (달력·급식 화면은 다음 버전에 들어가요)", out var inside);
+            var card = Card("우리 학교", "급식·학사일정을 보여 줄 때 쓸 학교예요.", out var inside);
             inside.Controls.Add(_schoolName);
             inside.Controls.Add(_schoolInfo);
             var find = Theme.FlatButton("학교 찾기", primary: true);

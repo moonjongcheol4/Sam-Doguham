@@ -34,6 +34,7 @@ namespace SamDoguham
         private readonly List<Tuple<Rectangle, CalEvent>> _rows = new List<Tuple<Rectangle, CalEvent>>();   // 오른쪽 목록에서 누를 수 있는 칸
         private bool _hideMine, _busy;
         internal Action<bool> SaveHide;
+        internal Action Changed;   // 일정을 고치거나 연결을 바꿔서 새로 읽었을 때
         private readonly ToolTip _tip = new ToolTip();
 
         // 화면 시험에서는 인터넷 대신 가짜 자료를 넣는다
@@ -181,6 +182,7 @@ namespace SamDoguham
             _loading = true;
             DateTime from = GridStart, to = from.AddDays(42);
             _loadedAt = DateTime.Now;
+            if (!quiet) Changed?.Invoke();
             if (!quiet) _info.Text = "일정을 읽는 중…";
             var list = new List<CalEvent>();
             var notes = new List<string>();
@@ -221,7 +223,7 @@ namespace SamDoguham
             Draw();
         }
 
-        private static async Task<string> FetchGoogleAsync()
+        internal static async Task<string> FetchGoogleAsync()
         {
             string url = KeyVault.Get(GoogleId);
             if (url.Length == 0) return null;

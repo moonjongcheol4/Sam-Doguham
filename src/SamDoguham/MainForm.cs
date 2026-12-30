@@ -94,6 +94,7 @@ namespace SamDoguham
                 _ = SelfUpdate.CleanUpAsync();
                 Startup.FixPath();
                 if (_memos.Open) ShowMemo();
+                StartAlarm();
                 _mail.Tick += (t, x) => { _ = _attend.SyncAsync(); };
                 _mail.Start();
                 _ = _attend.SyncAsync();
@@ -103,7 +104,7 @@ namespace SamDoguham
                 ShowUpdateBar();
                 await RefreshAsync(force: false);
             };
-            FormClosed += (s, e) => { _leaving = true; _memo?.Close(); _lunchWatch.Stop(); _lunch?.Dispose(); };   // 적던 메모까지 저장하고 끝낸다
+            FormClosed += (s, e) => { _leaving = true; _alarm?.Dispose(); _memo?.Close(); _lunchWatch.Stop(); _lunch?.Dispose(); };   // 적던 메모까지 저장하고 끝낸다
             _auto.Tick += async (s, e) =>
             {
                 if (InTheMiddle()) { Again(1); return; }
@@ -426,6 +427,7 @@ namespace SamDoguham
                     if (_calendar == null) _calendar = new CalendarPage(() => _settings.School, OpenTarget, _settings.CalendarHideMine, _settings.CalendarRefreshMinutes);
                     _calendar.SaveHide = hide => { _settings.CalendarHideMine = hide; SaveSettingsQuiet(); };
                     _calendar.SaveAuto = minutes => { _settings.CalendarRefreshMinutes = minutes; SaveSettingsQuiet(); };
+                    _calendar.Changed = () => _alarm?.Reread();
                     var box = new Panel { Dock = DockStyle.Fill, Visible = false };
                     _calendar.Dock = DockStyle.Fill;
                     box.Controls.Add(_calendar);
@@ -1698,6 +1700,36 @@ namespace SamDoguham
             catch (Exception) { Note($"'{NameOf(t)}' 화면을 열지 못했어요. 백신이나 학교 PC의 실행 제한 때문일 수 있어요."); }
         }
 
+        // ── 일정 알림 ──
+        private AlarmWatch _alarm;
+        private AlarmForm _corner, _center;
+
+        private void StartAlarm()
+        {
+            _alarm = new AlarmWatch(_settings);
+            _alarm.ShowMorning = items => Ring(items, true);
+            _alarm.ShowItems = items =>
+            {
+                var big = items.Where(i => i.Big).ToList();
+                var small = items.Where(i => !i.Big).ToList();
+                if (small.Count > 0) Ring(small, false);
+                if (big.Count > 0) Ring(big, false);
+            };
+            _alarm.Start();
+        }
+
+        private void Ring(List<AlarmWatch.Item> items, bool morning)
+        {
+            bool big = !morning && items[0].Big;
+            var f = big ? _center : _corner;
+            if (f == null || f.IsDisposed)
+            {
+                f = new AlarmForm(big) { Later = i => _alarm.Later(i), OpenCalendar = () => { ShowMain(); if (HasTab(CalendarId)) SelectTab(CalendarId); } };
+                if (big) _center = f; else _corner = f;
+            }
+            f.Add(items, morning);
+        }
+
         /// <summary>숨었거나 줄어든 한결 큰 창을 다시 앞으로</summary>
         public void ShowMain() { if (!Visible) Show(); Front(this); }
 
@@ -1720,6 +1752,7 @@ namespace SamDoguham
             ShowLunchButton();
             _lunch?.Forget();
             if (_calendar != null) { var reload = _calendar.ReloadAsync(); }
+            _alarm?.Reread();
             if (!restart) return;
             if (_installing) { Note("도구를 내려받는 중이라 지금은 다시 켤 수 없어요.\n글꼴은 다음에 한결을 켤 때 바뀌어요."); return; }
             try { SelfUpdate.Restart(); }
@@ -1742,7 +1775,7 @@ namespace SamDoguham
                 "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n" +
                 "· 켜면 저절로 새 버전을 확인해요. 업데이트가 있으면 빨간 숫자가 뜨고, 마우스를 올리면 무엇인지 나와요. 누르면 업데이트할 수 있어요.\n" +
                 "· [설정]에 우리 학교와 나이스 인증키를 넣으면 [급식] 단추가 보여요. 올리면 잠깐 뜨고, 누르면 따로 띄워 둬요.\n" +
-                "· [학사일정] 탭에서 학사일정과 구글 캘린더를 같이 보고 일정을 추가해요. '바로 저장'으로 연결하면 고치고 지우는 것까지 구글에 바로 반영돼요.\n" +
+                "· [학사일정] 탭에서 학사일정과 구글 캘린더를 같이 보고 일정을 추가해요. 시각이 있는 일정은 시작하기 전에 알려 줘요 ([설정]에서 끌 수 있어요). '바로 저장'으로 연결하면 고치고 지우는 것까지 구글에 바로 반영돼요.\n" +
                 "· [설정]에서 윈도우를 켤 때 한결도 같이 켜지게 할 수 있어요.\n" +
                 "· [설정]에서 우리 학교·글꼴·아이콘을 고르고 AI API 키를 넣을 수 있어요. 키는 이 컴퓨터에만 암호화해서 저장돼요.\n\n" +
                 "■ '알 수 없는 게시자' 경고가 뜨면\n" +
