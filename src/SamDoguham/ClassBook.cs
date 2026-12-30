@@ -98,7 +98,9 @@ namespace SamDoguham
         /// </summary>
         public void Match(string name, List<RosterReader.Pupil> room)
         {
-            var sameClass = Name.Length == 0 || Regex.Replace(Name, @"\s", "") == Regex.Replace(name, @"\s", "");
+            // 같은 반인지: 반 이름이 같거나, 지금 학생의 절반 이상이 그 반에 있을 때. 아니면(예시 명렬, 다른 반) 통째로 바꾼다
+            int here = _data.Students.Count(s => s.Here), both = _data.Students.Count(s => s.Here && room.Any(p => p.Name == s.Name));
+            bool sameClass = both > 0 && Regex.Replace(Name, @"\s", "") == Regex.Replace(name, @"\s", "") || here > 0 && both * 2 >= here;
             var rest = sameClass ? _data.Students.Select(s => new Student { Id = s.Id, No = s.No, Name = s.Name, Phones = s.Phones, State = s.State }).ToList() : new List<Student>();
             var list = new List<Student>();
             foreach (var p in room)
