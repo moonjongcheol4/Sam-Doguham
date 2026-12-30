@@ -56,7 +56,7 @@ namespace SamDoguham
             string q = new string((text ?? "").Where(c => !char.IsWhiteSpace(c)).ToArray());
             if (q.Length == 0) return new List<RosterReader.Pupil>();
             if (q.All(char.IsDigit))
-                return all.Where(p => Id(p, false).StartsWith(q) || Id(p, true).StartsWith(q)).Take(most).ToList();
+                return all.Where(p => p.N > 0).Where(p => Id(p, false).StartsWith(q) || Id(p, true).StartsWith(q)).Take(most).ToList();
             var ways = Readings(q).ToList();
             return all.Select(p =>
                 {
@@ -72,8 +72,12 @@ namespace SamDoguham
 
         public static readonly string[] Shapes = { "2학년 3반 14번 김이서", "2-3 김이서", "김이서(2-3)", "2314 김이서", "20314 김이서", "김이서", "엑셀 칸 나누기: 2 | 3 | 14 | 김이서" };
 
+        public static string Room(RosterReader.Pupil p) => p.N > 0 ? $"{p.G}학년 {p.C}반 {p.N}번" : p.G > 0 && p.C > 0 ? $"{p.G}학년 {p.C}반" : "";
+
         public static string Shape(RosterReader.Pupil p, int shape)
         {
+            // 학년·반·번호를 모르는 학생은 아는 것만 (엑셀은 이름이 제 칸에 가게)
+            if (p.N == 0 && shape != 5) return shape == 6 ? $"{(p.G > 0 ? p.G + "" : "")}\t{(p.C > 0 ? p.C + "" : "")}\t\t{p.Name}" : p.G > 0 && p.C > 0 && shape < 3 ? (shape == 0 ? Room(p) + " " + p.Name : shape == 1 ? $"{p.G}-{p.C} {p.Name}" : $"{p.Name}({p.G}-{p.C})") : p.Name;
             switch (shape)
             {
                 case 1: return $"{p.G}-{p.C} {p.Name}";
@@ -95,8 +99,8 @@ namespace SamDoguham
         private const int WM_HOTKEY = 0x0312;
         private const uint Ctrl = 2, Alt = 1, Shift = 4, NoRepeat = 0x4000;
 
-        public static readonly string[] Names = { "Ctrl + Alt + F", "Ctrl + Alt + 스페이스", "Ctrl + Shift + F", "Alt + F1", "쓰지 않기" };
-        private static readonly uint[,] Keys = { { Ctrl | Alt, 0x46 }, { Ctrl | Alt, 0x20 }, { Ctrl | Shift, 0x46 }, { Alt, 0x70 } };
+        public static readonly string[] Names = { "Ctrl + Shift + F", "Ctrl + Alt + F", "Ctrl + Alt + 스페이스", "Alt + F1", "쓰지 않기" };
+        private static readonly uint[,] Keys = { { Ctrl | Shift, 0x46 }, { Ctrl | Alt, 0x46 }, { Ctrl | Alt, 0x20 }, { Alt, 0x70 } };
 
         private readonly Action _pressed;
         /// <summary>다른 프로그램이 이미 쓰는 단축키면 false</summary>
@@ -288,7 +292,7 @@ namespace SamDoguham
                 int w = _list.Width, pad = Px(18);
                 if (_hits.Count == 0)
                 {
-                    g.DrawString(_all.Count == 0 ? "명렬이 없어요. 여기를 눌러 [확인증]에서 넣어 주세요." : "그런 이름이 없어요.", small, sub, new RectangleF(pad, 0, w - pad * 2, RowHeight), mid);
+                    g.DrawString(_all.Count == 0 ? "넣은 학생이 없어요. 여기를 눌러 학생 명단을 넣어 주세요." : "그런 이름이 없어요.", small, sub, new RectangleF(pad, 0, w - pad * 2, RowHeight), mid);
                     return;
                 }
                 for (int i = 0; i < _hits.Count; i++)
@@ -296,7 +300,7 @@ namespace SamDoguham
                     var r = new RectangleF(pad, i * RowHeight, w - pad * 2, RowHeight);
                     if (i == _cur) using (var path = Theme.Rounded(new RectangleF(Px(8), r.Y, w - Px(16), RowHeight), Px(8))) g.FillPath(soft, path);
                     g.DrawString(_hits[i].Name, big, ink, r, mid);
-                    g.DrawString($"{_hits[i].G}학년 {_hits[i].C}반 {_hits[i].N}번", small, sub, r, right);
+                    g.DrawString(NameSearch.Room(_hits[i]), small, sub, r, right);
                 }
             }
         }

@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 namespace SamDoguham
 {
     /// <summary>
-    /// 확인증(급식 우선 확인증, 외출증·조퇴증 등). 화면은 tools-html/pass.html이고 PhotoServer가 127.0.0.1에서만 보여 준다.
+    /// 학생 명단(전교생·따로 만든 명단)과 확인증(급식 우선 확인증, 외출증·조퇴증 등). 화면은 tools-html/pass.html이고 PhotoServer가 127.0.0.1에서만 보여 준다.
     /// 전교생 이름과 발급 기록이 있으므로
     ///  - 파일(pass.dat, pass-class.dat)은 윈도우 암호로 잠근다 (ClassBook과 같은 방식).
     ///  - 인터넷으로는 명렬표 시트를 읽어 오기만 하고 아무것도 보내지 않는다. 시트 주소도 이 컴퓨터에만 둔다.
@@ -48,6 +48,7 @@ namespace SamDoguham
                 if (what == "refresh" && method == "POST") return Refresh();
                 if (what == "files" && method == "POST") return AddFiles(Body(body));
                 if (what == "cells" && method == "POST") return PhotoServer.Reply.Json(Store.ToJson(OneFile(Body(body))));
+                if (what == "class" && method == "POST") return Ours(Body(body));
                 if (what == "roster" && method == "DELETE") return Forget();
             }
             catch (ToolboxException e) { return PhotoServer.Reply.Error(400, e.Message); }
@@ -84,12 +85,82 @@ namespace SamDoguham
             if (File.Exists(file)) File.Replace(temp, file, null); else File.Move(temp, file);
         }
 
-        /// <summary>빠른 학생 검색이 쓰는 전교생 (번호 순). 아직 명렬을 안 넣었으면 빈 목록.</summary>
+        // ── 한결 본체와 잇기 (명렬은 화면 쪽 스레드에서만 만진다) ──
+
+        /// <summary>우리 반 명렬: 이름("2학년 3반")과 [번호, 이름]. 연락처는 넘기지 않는다.</summary>
+        internal static Func<KeyValuePair<string, List<object[]>>> OurClass = () => new KeyValuePair<string, List<object[]>>("", new List<object[]>());
+        internal static Action OpenOurClass = () => { };
+        /// <summary>전교생 명단에서 고른 반으로 우리 반 명렬을 채운다. 못 하면 까닭을 담은 예외.</summary>
+        internal static Action<int, int, List<RosterReader.Pupil>> FillOurClass = (g, c, all) => { };
+
+        private static PhotoServer.Reply Ours(Dictionary<string, object> d)
+        {
+            if (d.TryGetValue("open", out var open) && open is bool yes && yes) { OpenOurClass(); return All(); }
+            if (!(d.TryGetValue("g", out var g) && g is int G && d.TryGetValue("c", out var c) && c is int C)) throw new ToolboxException("보낸 내용이 올바르지 않아요.");
+            List<RosterReader.Pupil> room;
+            lock (Gate) room = School(Load<Roster>(RosterFile)).Where(p => p.G == G && p.C == C).ToList();
+            if (room.Count == 0) throw new ToolboxException("전교생 명단에 그 반이 없어요.");
+            FillOurClass(G, C, room);
+            return All();
+        }
+
+        private static List<RosterReader.Pupil> School(Roster r) => r.Pupils.Where(p => p != null && p.Length >= 4)
+            .Select(p => new RosterReader.Pupil { G = Convert.ToInt32(p[0]), C = Convert.ToInt32(p[1]), N = Convert.ToInt32(p[2]), Name = p[3] as string ?? "" }).ToList();
+
+        private static readonly Regex Loose = new Regex(@"^x(\d)\.(\d{1,2})-(.+)$", RegexOptions.Singleline), Numbered = new Regex(@"^(\d)-(\d{1,2})-(\d{1,3})$");
+
+        /// <summary>
+        /// 빠른 학생 검색이 쓰는 학생 모두: 전교생 + 우리 반 + 따로 만든 명단에만 있는 학생. 무엇 하나만 넣어도 된다.
+        /// 학년·반·번호를 모르는 학생은 그 자리가 0이다. (pass.html의 pool과 같은 규칙)
+        /// </summary>
         public static List<RosterReader.Pupil> Pupils()
         {
-            lock (Gate)
-                return Load<Roster>(RosterFile).Pupils.Where(p => p != null && p.Length >= 4)
-                    .Select(p => new RosterReader.Pupil { G = Convert.ToInt32(p[0]), C = Convert.ToInt32(p[1]), N = Convert.ToInt32(p[2]), Name = p[3] as string ?? "" }).ToList();
+            Roster roster; Saved saved;
+            lock (Gate) { roster = Load<Roster>(RosterFile); saved = Load<Saved>(StateFile); }
+            return Together(School(roster), OurClass(), Members(saved.Ui));
+        }
+
+        private static List<KeyValuePair<string, string>> Members(string ui)
+        {
+            var all = new List<KeyValuePair<string, string>>();
+            if (Store.ParseLoose(ui) is Dictionary<string, object> d && d.TryGetValue("lists", out var lists) && lists is object[] ls)
+                foreach (var l in ls.OfType<Dictionary<string, object>>())
+                    if (l.TryGetValue("m", out var m) && m is object[] ms)
+                        foreach (var x in ms.OfType<Dictionary<string, object>>()) all.Add(new KeyValuePair<string, string>(Str(x, "k"), Str(x, "n")));
+            return all;
+        }
+
+        internal static List<RosterReader.Pupil> Together(List<RosterReader.Pupil> school, KeyValuePair<string, List<object[]>> ours, List<KeyValuePair<string, string>> members)
+        {
+            var all = new List<RosterReader.Pupil>(school);
+            var rooms = new HashSet<string>(school.Select(p => p.G + "-" + p.C));
+            var keys = new HashSet<string>(school.Select(p => p.Key));
+            void Add(int g, int c, int n, string name)
+            {
+                if (name.Length > 0 && keys.Add(n > 0 ? g + "-" + c + "-" + n : "x" + g + "." + c + "-" + name)) all.Add(new RosterReader.Pupil { G = g, C = c, N = n, Name = name });
+            }
+
+            var room = Regex.Match(ours.Key ?? "", @"([1-6])\s*학년\s*(\d{1,2})\s*반|^\s*([1-6])\s*-\s*(\d{1,2})\s*반?\s*$");
+            int G = room.Success ? int.Parse(room.Groups[1].Success ? room.Groups[1].Value : room.Groups[3].Value) : 0, C = room.Success ? int.Parse(room.Groups[2].Success ? room.Groups[2].Value : room.Groups[4].Value) : 0;
+            if (!rooms.Contains(G + "-" + C))
+                foreach (var s in ours.Value) Add(G, C, G > 0 ? Convert.ToInt32(s[0]) : 0, s[1] as string ?? "");
+
+            foreach (var m in members)
+            {
+                Match loose = Loose.Match(m.Key), num = Numbered.Match(m.Key);
+                if (loose.Success)
+                {
+                    int g = int.Parse(loose.Groups[1].Value), c = int.Parse(loose.Groups[2].Value);
+                    if (all.Count(p => p.N > 0 && p.Name.Replace(" ", "") == m.Value.Replace(" ", "") && (g == 0 || p.G == g) && (c == 0 || p.C == c)) != 1) Add(g, c, 0, m.Value);
+                }
+                else if (num.Success)
+                {
+                    int g = int.Parse(num.Groups[1].Value), c = int.Parse(num.Groups[2].Value), n = int.Parse(num.Groups[3].Value);
+                    if (all.Count(p => p.Name == m.Value && p.G == g) == 1) continue;       // 반이 바뀐 학생
+                    if (!rooms.Contains(g + "-" + c)) Add(g, c, n, m.Value);                // 전교생에 그 반이 있는데 없으면 전학 간 학생
+                }
+            }
+            return all.OrderBy(p => p.N == 0).ThenBy(p => p.G).ThenBy(p => p.C).ThenBy(p => p.N).ToList();
         }
 
         /// <summary>오늘 아직 시트를 안 읽었으면 조용히 새로 읽는다. 못 읽으면 앞에 읽은 명렬을 쓴다.</summary>
@@ -105,11 +176,12 @@ namespace SamDoguham
 
         private static PhotoServer.Reply All()
         {
+            var ours = OurClass();
             lock (Gate)
             {
                 var s = Load<Saved>(StateFile); var r = Load<Roster>(RosterFile); var font = AppFont.Chosen();
                 return PhotoServer.Reply.Json("{\"rev\":" + s.Rev + ",\"link\":" + Store.ToJson(s.Link.Length > 0) + ",\"ui\":" + s.Ui
-                    + ",\"roster\":" + Store.ToJson(r) + ",\"font\":" + Store.ToJson(new[] { font.Regular, font.Bold }) + "}");
+                    + ",\"roster\":" + Store.ToJson(r) + ",\"our\":" + Store.ToJson(new { name = ours.Key, stu = ours.Value }) + ",\"font\":" + Store.ToJson(new[] { font.Regular, font.Bold }) + "}");
             }
         }
 
@@ -213,12 +285,16 @@ namespace SamDoguham
         }
 
         /// <summary>자주 쓰는 명단을 만들 엑셀 하나. 읽어서 돌려주기만 하고 저장하지 않는다.</summary>
-        private static List<string[][]> OneFile(Dictionary<string, object> d)
+        private static object OneFile(Dictionary<string, object> d)
         {
             byte[] data;
             try { data = Convert.FromBase64String(Str(d, "data")); }
             catch (FormatException) { throw new ToolboxException("보낸 파일이 올바르지 않아요."); }
-            return RosterReader.Cells(FileName(d), data);
+            var cells = RosterReader.Cells(FileName(d), data);
+            var pupils = new List<object[]>();   // 학년·반·번호까지 다 있는 명렬표면 그대로 쓴다
+            try { pupils = RosterReader.Read(new[] { new KeyValuePair<string, byte[]>(FileName(d), data) }).Pupils.Select(p => new object[] { p.G, p.C, p.N, p.Name }).ToList(); }
+            catch (ToolboxException) { }
+            return new { cells, pupils };
         }
 
         private static string FileName(Dictionary<string, object> d) => Path.GetFileName(Regex.Replace(Str(d, "name"), "[\"<>|:*?\\\\/\\x00-\\x1f]", " "));

@@ -92,6 +92,25 @@ namespace SamDoguham
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// 전교생 명단의 우리 반과 똑같이 맞춘다. 있던 학생은 연락처와 표시(Id)를 그대로 두고 번호만 고친다.
+        /// 명단에 없는 학생은 지우지 않고 학적을 '전출'로 바꾼다 (돌아오거나 잘못 바뀌었을 때 되돌릴 수 있게).
+        /// </summary>
+        public void Match(string name, List<RosterReader.Pupil> room)
+        {
+            var sameClass = Name.Length == 0 || Regex.Replace(Name, @"\s", "") == Regex.Replace(name, @"\s", "");
+            var rest = sameClass ? _data.Students.Select(s => new Student { Id = s.Id, No = s.No, Name = s.Name, Phones = s.Phones, State = s.State }).ToList() : new List<Student>();
+            var list = new List<Student>();
+            foreach (var p in room)
+            {
+                var old = rest.FirstOrDefault(s => s.Name == p.Name && s.No == p.N) ?? rest.FirstOrDefault(s => s.Name == p.Name);
+                if (old != null) { rest.Remove(old); old.No = p.N; old.State = ""; list.Add(old); }
+                else list.Add(new Student { Id = Student.NewId(), No = p.N, Name = p.Name });
+            }
+            foreach (var s in rest) { if (s.Here) s.State = "전출"; list.Add(s); }
+            Set(name, list);
+        }
+
         public void Clear()
         {
             foreach (var f in new[] { FilePath, FilePath + ".backup" }) if (File.Exists(f)) File.Delete(f);

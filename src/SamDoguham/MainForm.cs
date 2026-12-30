@@ -95,6 +95,7 @@ namespace SamDoguham
                 Startup.FixPath();
                 if (_memos.Open) ShowMemo();
                 StartAlarm();
+                JoinPeople();
                 StartFinder();
                 _mail.Tick += (t, x) => { _ = _attend.SyncAsync(); };
                 _mail.Start();
@@ -602,7 +603,7 @@ namespace SamDoguham
             new ToolSpec { Id = "pick", Name = "뽑기", Desc = "번호·이름·모둠 뽑기", Tab = "lesson", Kind = "inside", Color = "#D8503F", Icon = "T:뽑" },
             new ToolSpec { Id = "egg", Name = "알깨기", Desc = "칭찬으로 함께 키우기", Tab = "lesson", Kind = "inside", Color = "#C98512", Icon = "T:알" },
             new ToolSpec { Id = "pass", Name = "확인증", Desc = "급식 우선·외출·조퇴증", Tab = "homeroom", Kind = "inside", Color = "#B4532A", Icon = "T:확" },
-            new ToolSpec { Id = "class", Name = "우리 반 명렬", Desc = "담임 도구가 같이 쓰는 명단", Tab = "homeroom", Kind = "inside", Color = "#4A6FA5", Icon = "T:명" },
+            new ToolSpec { Id = "class", Name = "학생 명단", Desc = "전교생·우리 반·동아리", Tab = "homeroom", Kind = "inside", Color = "#4A6FA5", Icon = "T:명" },
             new ToolSpec { Id = "seat", Name = "자리 바꾸기", Desc = "짝·자리 랜덤 배치", Tab = "homeroom", Kind = "inside", Color = "#8A6A3B", Icon = "T:자" },
             new ToolSpec { Id = "photo", Name = "사진관", Desc = "우리 반·수업 기념사진", Tab = "homeroom", Kind = "inside", Color = "#E0567A", Icon = "T:사" }
         };
@@ -998,7 +999,7 @@ namespace SamDoguham
             if (t.Id == "photo" && t.Kind == "inside") { ShowPhoto(t); return; }
             if (t.Id == "pass" && t.Kind == "inside") { ShowPass(t); return; }
             if (t.Id == "egg" && t.Kind == "inside") { ShowEgg(t); return; }
-            if (t.Id == "class" && t.Kind == "inside") { ShowClass(); return; }
+            if (t.Id == "class" && t.Kind == "inside") { ShowPeople(); return; }
             if (t.Id == "attendance" && AttendBook.Ready) { WithClass(ShowLink); return; }   // 폰에서 쓰는 앱이라 여기서는 잇기 QR이나 오늘 출결을 띄운다
             if (t.Id == "seat" && t.Kind == "inside") { WithClass(() => { _class.WritePage(); ShowPage(PickPage.Seat, t); }); return; }
             if (t.Kind == "soon") { Note($"'{t.Label()}'은(는) 아직 준비 중이에요."); return; }
@@ -1701,6 +1702,35 @@ namespace SamDoguham
             catch (Exception) { Note($"'{NameOf(t)}' 화면을 열지 못했어요. 백신이나 학교 PC의 실행 제한 때문일 수 있어요."); }
         }
 
+        // ── 학생 명단 ──
+
+        private void ShowPeople()
+        {
+            try { PickPage.OpenApp(PhotoServer.StartPeople()); }
+            catch (Exception) { Note("'학생 명단' 화면을 열지 못했어요. 백신이나 학교 PC의 실행 제한 때문일 수 있어요."); }
+        }
+
+        /// <summary>학생 명단 화면이 우리 반 명렬을 읽고 채울 수 있게 잇는다. 화면의 부탁은 다른 스레드에서 온다.</summary>
+        private void JoinPeople()
+        {
+            T Here<T>(Func<T> work)
+            {
+                if (!InvokeRequired) return work();
+                try { return (T)Invoke(work); }
+                catch (InvalidOperationException) when (IsDisposed || !IsHandleCreated) { throw new ToolboxException("한결이 꺼지는 중이에요."); }
+            }
+            PassDesk.OurClass = () => Here(() => new KeyValuePair<string, List<object[]>>(_class.Name, _class.Here().Select(s => new object[] { s.No, s.Name }).ToList()));
+            PassDesk.OpenOurClass = () => BeginInvoke(new Action(() => ShowClass()));
+            PassDesk.FillOurClass = (g, c, room) => Here(() =>
+            {
+                if (_classForm != null) throw new ToolboxException("열려 있는 '우리 반 명렬' 창을 먼저 닫아 주세요.");
+                try { _class.Match($"{g}학년 {c}반", room); }
+                catch (IOException) { throw new ToolboxException("저장하지 못했어요. 디스크 공간이나 백신을 확인해 주세요."); }
+                if (_settings.NoRoster) { _settings.NoRoster = false; SaveSettingsQuiet(); }
+                return true;
+            });
+        }
+
         // ── 빠른 학생 검색 ──
         private HotKey _hotKey;
         private FinderForm _finder;
@@ -1710,7 +1740,7 @@ namespace SamDoguham
             _hotKey = new HotKey(() =>
             {
                 if (_finder == null || _finder.IsDisposed)
-                    _finder = new FinderForm(_settings, SaveSettingsQuiet) { OpenRoster = () => ShowPass(new ToolSpec { Id = "pass", Name = "확인증" }) };
+                    _finder = new FinderForm(_settings, SaveSettingsQuiet) { OpenRoster = ShowPeople };
                 _finder.Toggle();
             });
             _hotKey.Use(_settings.NameKey);
@@ -1792,7 +1822,7 @@ namespace SamDoguham
                 "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n" +
                 "· 켜면 저절로 새 버전을 확인해요. 업데이트가 있으면 빨간 숫자가 뜨고, 마우스를 올리면 무엇인지 나와요. 누르면 업데이트할 수 있어요.\n" +
                 "· [설정]에 우리 학교와 나이스 인증키를 넣으면 [급식] 단추가 보여요. 올리면 잠깐 뜨고, 누르면 따로 띄워 둬요.\n" +
-                "· 빠른 학생 검색: 어디서든 단축키(처음에는 Ctrl + Alt + F)를 누르고 이름을 치면 학년·반·번호까지 복사해요.\n" +
+                "· 빠른 학생 검색: 어디서든 단축키(처음에는 Ctrl + Shift + F)를 누르고 이름을 치면 학년·반·번호까지 복사해요.\n" +
                 "· [학사일정] 탭에서 학사일정과 구글 캘린더를 같이 보고 일정을 추가해요. 시각이 있는 일정은 시작하기 전에 알려 줘요 ([설정]에서 끌 수 있어요). '바로 저장'으로 연결하면 고치고 지우는 것까지 구글에 바로 반영돼요.\n" +
                 "· [설정]에서 윈도우를 켤 때 한결도 같이 켜지게 할 수 있어요.\n" +
                 "· [설정]에서 우리 학교·글꼴·아이콘을 고르고 AI API 키를 넣을 수 있어요. 키는 이 컴퓨터에만 암호화해서 저장돼요.\n\n" +

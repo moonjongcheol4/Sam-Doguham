@@ -74,6 +74,9 @@ namespace SamDoguham
         /// <summary>확인증 화면의 주소 (화면은 pass.html, 하는 일은 PassDesk)</summary>
         public static string StartPass() => Start().Replace("/#", "/pass#");
 
+        /// <summary>같은 화면에서 학생 명단부터 보이게</summary>
+        public static string StartPeople() => Start().Replace("/#", "/people#");
+
         private static async Task AcceptLoop()
         {
             while (true)
@@ -245,7 +248,7 @@ namespace SamDoguham
         private static Reply Static(string path)
         {
             if (path == "/") path = "/index.html";
-            if (path == "/pass") path = "/pass.html";
+            if (path == "/pass" || path == "/people") path = "/pass.html";
             string name = path.TrimStart('/');
             if (name.Contains("/") || name.Contains("\\") || name.Contains("..")) return Reply.Error(404, "not found");
             string ext = Path.GetExtension(name).ToLowerInvariant();

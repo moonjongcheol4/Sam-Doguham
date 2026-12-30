@@ -162,7 +162,7 @@ namespace SamDoguham
 
         private Control BuildFinder()
         {
-            var card = Card("빠른 학생 검색", "어떤 프로그램을 쓰고 있든 단축키를 누르면 학생을 찾아서 복사할 수 있어요.\n[확인증]에 넣은 전교생 명렬을 써요.", out var inside);
+            var card = Card("빠른 학생 검색", "어떤 프로그램을 쓰고 있든 단축키를 누르면 학생을 찾아서 복사할 수 있어요.\n[학생 명단]에 넣은 전교생, 우리 반, 동아리 명단에서 찾아요.", out var inside);
             var pick = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.Plain(10), Width = Px(190), Margin = new Padding(Px(8), Px(3), 0, 0), AccessibleName = "빠른 학생 검색 단축키" };
             pick.Items.AddRange(HotKey.Names);
             pick.SelectedIndex = Math.Max(0, Math.Min(HotKey.Names.Length - 1, _settings.NameKey));
