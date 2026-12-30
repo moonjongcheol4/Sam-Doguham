@@ -80,12 +80,12 @@ textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line2)
 </style></head><body>
 <div id="app">
 <header><div class="row"><h1>확인증</h1><span class="note" id="stat" aria-live="polite"></span></div>
-<div class="row"><button id="again" class="text">새로고침</button><button id="src">학생 명단</button></div></header>
+<div class="row"><button id="again" class="text">새로고침</button><button id="src">학생 명단 열기</button></div></header>
 <div id="left">
 <section><div class="row sp"><h2>양식</h2><button class="text" id="addForm">양식 더하기</button></div><div class="tabs" id="forms"></div><p class="note">오른쪽 클릭하면 한 장에 몇 장 넣을지, 글과 모양을 바꿀 수 있어요.</p></section>
 <section><div class="row sp"><h2><label for="q">학생</label></h2><span class="note" id="many"></span></div><div class="find"><input type="text" id="q" role="combobox" aria-expanded="false" aria-controls="hits" aria-describedby="qerr" autocomplete="off" spellcheck="false" placeholder="이름 일부나 학번"><div id="hits" role="listbox" aria-label="찾은 학생" hidden></div></div>
 <p class="err" id="qerr" aria-live="polite"></p><div class="row" id="chips"></div></section>
-<section><div class="row sp"><h2>자주 쓰는 명단</h2><button class="text" id="xlist">명단 더하기</button></div><div class="row" id="lists"></div><p class="note" id="lnote"></p></section>
+<section><div class="row sp"><h2>자주 쓰는 명단</h2></div><div class="row" id="lists"></div><p class="note" id="lnote"></p></section>
 <section id="fields">
 <div class="seg" id="kind" role="group" aria-label="종류"><button data-v="외출">외출</button><button data-v="조퇴">조퇴</button></div>
 <label class="f" id="fr">사유<input type="text" id="reason" maxlength="60" list="reasons" autocomplete="off"></label><datalist id="reasons"></datalist>
@@ -96,7 +96,7 @@ textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line2)
 <main id="mid"><div class="row sp"><p id="sum" aria-live="polite"></p><button class="main" id="print" style="min-height:46px;padding:8px 30px;font-size:17px">인쇄</button></div><div id="pages"></div></main>
 <div id="right"><div class="row sp"><h2>발급 기록</h2><button class="text" id="wipe">정리</button></div><input type="text" id="lq" aria-label="발급 기록에서 이름 찾기" placeholder="이름으로 찾기" style="margin-top:8px"><div id="log"></div></div>
 </div>
-<div id="ppl" hidden><header><div class="row"><h1>학생 명단</h1><span class="note">한 번 넣으면 확인증과 빠른 학생 검색이 같이 써요</span></div><button id="toPass">확인증 만들기</button></header>
+<div id="ppl" hidden><header><div class="row"><h1>학생 명단</h1><span class="note">학생은 모두 여기에 넣어요. 확인증, 빠른 학생 검색, 자리 바꾸기에서 같이 써요</span></div><button id="back" class="main" hidden>확인증으로 돌아가기</button></header>
 <nav id="ptabs" aria-label="명단"></nav><main id="pbody"></main></div>
 <div id="menu" role="menu" hidden></div><dialog id="dlg"></dialog><div id="toast" hidden role="status"><span></span><button hidden></button></div>
 <style id="paper">@page{size:A4 portrait;margin:0}</style>
@@ -144,7 +144,7 @@ function now(m){const x=LOOSE.exec(m.k);if(x){const f=v=>v.replace(/\s+/g,''),a=
 let sel=[],hit=[],cur=0,auto=true;
 function look(t){t=t.trim().replace(/\s+/g,'');if(!t)return[];if(/^\d+$/.test(t))return PU.filter(p=>p.n&&(sid(p).startsWith(t)||(''+p.g+two(p.c)+two(p.n)).startsWith(t)));return PU.filter(p=>p.name.replace(/\s/g,'').includes(t)).sort((a,b)=>(b.name===t)-(a.name===t)||(b.name.startsWith(t))-(a.name.startsWith(t)))}
 const put=p=>{if(!sel.some(s=>s.k===p.k))sel.push({k:p.k,n:p.name})};
-function find(){const t=$('#q').value;$('#qerr').textContent='';hit=look(t).slice(0,8);cur=0;if(t.trim()&&!hit.length&&!/[\s,]/.test(t.trim())&&!/[ㄱ-ㅎㅏ-ㅣ]/.test(t))$('#qerr').textContent=PU.length?'넣은 명단에 없는 이름이에요.':'먼저 [학생 명단]에서 학생을 넣어 주세요.';hits()}
+function find(){const t=$('#q').value;$('#qerr').textContent='';hit=look(t).slice(0,8);cur=0;if(t.trim()&&!hit.length&&!/[\s,]/.test(t.trim())&&!/[ㄱ-ㅎㅏ-ㅣ]/.test(t))$('#qerr').textContent=PU.length?'넣은 명단에 없는 이름이에요.':'먼저 오른쪽 위 [학생 명단 열기]에서 학생을 넣어 주세요.';hits()}
 function hits(){const b=$('#hits'),t=$('#q').value.trim();b.replaceChildren(...hit.map((p,i)=>{const at=p.name.indexOf(t),n=el('span');if(t&&at>=0)n.append(p.name.slice(0,at),el('mark',{text:t}),p.name.slice(at+t.length));else n.textContent=p.name;
  return el('div',{role:'option',id:'h'+i,'aria-selected':String(i===cur),onmousedown:e=>e.preventDefault(),onclick:()=>choose(p)},n,el('span',{text:lab(p)}))}));
  b.hidden=!hit.length;$('#q').setAttribute('aria-expanded',String(!!hit.length));if(hit.length)$('#q').setAttribute('aria-activedescendant','h'+cur);else $('#q').removeAttribute('aria-activedescendant')}
@@ -206,8 +206,8 @@ function draw(){if(!ready)return;pool();if(!$('#ppl').hidden)drawPeople();const 
  $('#forms').replaceChildren(...U.forms.map(x=>{const pl=plan(x);return el('button',{'aria-pressed':String(x===f),onclick:()=>{if(x!==F())sel=sel.map(s=>({k:s.k,n:s.n}));U.form=x.id;enterForm();draw()},oncontextmenu:e=>menu(e,formMenu(x))},el('span',{text:x.name}),el('small',{text:`한 장에 ${pl.per}장`}))}));
  $('#many').textContent=sel.length?sel.length+'명':'';
  $('#chips').replaceChildren(...sel.map(s=>{const p=by(s.k);return el('button',{class:'chip'+(own(s)?' own':''),title:lab(p),'aria-label':`${p.name} ${lab(p)} 빼기`,onclick:()=>{sel=sel.filter(x=>x!==s);draw()},oncontextmenu:e=>menu(e,oneMenu(s))},`${p.name}${p.n?' '+sid(p):''}`,el('i',{text:'×','aria-hidden':'true'}))}),...(sel.length>1?[el('button',{class:'text',text:'모두 빼기',onclick:()=>{sel=[];draw()}})]:[]));
- $('#lists').replaceChildren(...ourChip(),...U.lists.map(l=>{const m=l.m.map(now).filter(Boolean);return el('button',{class:'list',onclick:()=>{m.forEach(put);draw();if(m.length<l.m.length)say(`${l.m.length-m.length}명은 전교생 명단에 없어서 뺐어요.`)},oncontextmenu:e=>menu(e,listMenu(l))},l.name,el('small',{text:m.length+'명'}))}),el('button',{class:'text',text:'지금 학생들을 명단으로 저장',hidden:!sel.length,onclick:()=>saveList()}));
- $('#lnote').textContent=U.lists.length?'오른쪽 클릭하면 이름이나 학생을 바꾸고 지울 수 있어요.':sel.length?'':'학생을 골라 저장하거나 엑셀로 넣어 두면, 다음부터 한 번에 넣을 수 있어요.';
+ $('#lists').replaceChildren(...ourChip(),...U.lists.map(l=>{const m=l.m.map(now).filter(Boolean);return el('button',{class:'list',onclick:()=>{m.forEach(put);draw();if(m.length<l.m.length)say(`${l.m.length-m.length}명은 전교생 명단에 없어서 뺐어요.`)},oncontextmenu:e=>menu(e,[{t:'학생 명단에서 고치기',go:()=>{TAB=l.id;show('people',true)}}])},l.name,el('small',{text:m.length+'명'}))}),el('button',{class:'text',text:'지금 학생들을 명단으로 저장',hidden:!sel.length,onclick:()=>saveList()}));
+ $('#lnote').textContent=U.lists.length||sel.length?'':'동아리처럼 자주 뽑는 학생들을 [학생 명단]에 넣어 두면, 여기서 한 번에 고를 수 있어요.';
  const k2=both(f);$('#kind').hidden=!k2;$$('#kind button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===$('#kind').dataset.v)));
  const early=k2&&$('#kind').dataset.v==='조퇴';$('#ft').hidden=!uses(f,'시작')&&!uses(f,'끝');$('#ft2').hidden=early;$('#fr').hidden=!uses(f,'사유');$('#fd').hidden=!dated(f);$('#fw').hidden=!uses(f,'담당교사');
  $('#copies').hidden=f.slips.length<2;if(f.slips.length>1){const[a,b]=$$('#copies button');a.textContent=f.pair.join('·')+' 둘 다';b.textContent=f.pair[1]+'만';a.setAttribute('aria-pressed',String(f.copies!=='last'));b.setAttribute('aria-pressed',String(f.copies==='last'))}
@@ -284,13 +284,19 @@ function settle(list){const got=new Map(),ask=[],none=new Map(),flat=v=>v.replac
 const b64=async f=>{const b=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)};
 const where=m=>{const x=LOOSE.exec(m.k),d=m.k.split('-');return x?(+x[1]&&+x[2]?`${x[1]}학년 ${x[2]}반`:''):`${d[0]}학년 ${d[1]}반 ${d[2]}번`};
 /* 명단 만들기: 엑셀을 고르거나 이름을 적는다. l이 있으면 그 명단에 더하거나(more) 통째로 바꾼다 */
-function pickList(l,more){const file=el('input',{type:'file',accept:'.xlsx,.csv,.xls',hidden:true}),box=el('textarea',{rows:6,placeholder:'김이서\n이서준\n2학년 3반 14번 최이서','aria-label':'학생 이름'});
+function pickList(l,more){const url=el('input',{type:'text',placeholder:'https://docs.google.com/spreadsheets/…',autocomplete:'off','aria-label':'구글 시트 주소'}),file=el('input',{type:'file',accept:'.xlsx,.csv,.xls',hidden:true}),box=el('textarea',{rows:4,placeholder:'김이서, 이서준\n2학년 3반 14번 최이서','aria-label':'학생 이름'});
+ const read=(j,nm,whole)=>{const a=readPeople(j.cells),b=arr(j.pupils).map(p=>({g:p[0],c:p[1],no:p[2],n:String(p[3]),say:`${p[0]}학년 ${p[1]}반 ${p[2]}번 ${p[3]}`})),list=b.length>=a.length*.7?b:a;   // 명렬표 모양이면 전출 간 학생을 빼고 읽은 쪽을 쓴다
+ 
+  if(!l&&b.length>=60&&b.length/new Set(b.map(p=>p.g+'-'+p.c)).size>=12){setTimeout(()=>askWhole(b,whole,()=>go(list,nm)));return''}return go(list,nm)};
  const go=(list,nm)=>{const r=settle(list);if(!r.got.length&&!r.ask.length&&!r.none.length)return'이름을 찾지 못했어요. 학생 이름이 들어 있는지 확인해 주세요.';setTimeout(()=>checkList(r,l,nm,more))};
- const ui=dialog({title:l?`'${l.name}'${more?'에 학생 더하기':' 다시 넣기'}`:'명단 더하기',body:[el('p',{class:'note',text:'동아리, 학생회, 가르치는 반처럼 내가 쓸 학생만 넣으면 돼요. 이름만 있어도 괜찮아요.'}),
-  el('div',{class:'pick'},el('h2',{text:'엑셀이 있으면'}),el('p',{class:'note',text:'학년·반·번호나 학번이 같이 있으면 그것도 가져와요.'}),file,el('div',{class:'row'},el('button',{class:'main',text:'엑셀 고르기',onclick:()=>file.click()}))),
-  el('div',{class:'pick'},el('h2',{text:'이름을 적거나 붙여넣기'}),box,el('div',{class:'row'},el('button',{class:'main',text:'적은 이름 넣기',onclick:()=>{const t=box.value.trim(),e=t?go(readPeople([t.split(/\r?\n/).map(x=>x.split(/[\t,]/))]),''):'이름을 적어 주세요.';if(e)ui.err.textContent=e;else $('#dlg').close()}})))],foot:[['닫기']]});
- file.onchange=async()=>{const f=file.files[0];file.value='';if(!f)return;ui.err.textContent='읽는 중이에요…';try{if(f.size>8e6)throw new Error('파일이 너무 커요.');const j=await api('/cells','POST',{name:f.name,data:await b64(f)}),a=readPeople(j.cells),b=arr(j.pupils).map(p=>({g:p[0],c:p[1],no:p[2],n:String(p[3]),say:`${p[0]}학년 ${p[1]}반 ${p[2]}번 ${p[3]}`}));
-  const e=go(b.length>=a.length?b:a,f.name.replace(/\.\w+$/,'').slice(0,20));if(e)ui.err.textContent=e;else $('#dlg').close()}catch(e){ui.err.textContent=e.message}}}
+ const ui=dialog({title:l?`'${l.name}'${more?'에 학생 더하기':' 다시 넣기'}`:'명단 넣기',body:[el('p',{class:'note',text:'셋 중 편한 것 하나만 하면 돼요. 전교생도, 동아리처럼 몇 명만도 괜찮아요.'}),
+  el('div',{class:'pick'},el('h2',{text:'구글 시트'}),url,el('div',{class:'row'},el('button',{class:'main',text:'시트 읽기',onclick:async e=>{const b=e.currentTarget,u=url.value.trim();if(!u)return ui.err.textContent='시트 주소를 넣어 주세요.';b.disabled=true;ui.err.textContent='읽는 중이에요…';try{const x=read(await api('/cells','POST',{url:u}),'',()=>api('/link','POST',{url:u}));if(x)ui.err.textContent=x;else $('#dlg').close()}catch(x){ui.err.textContent=x.message}b.disabled=false}}))),
+  el('div',{class:'pick'},el('h2',{text:'엑셀 파일'}),file,el('div',{class:'row'},el('button',{class:'main',text:'엑셀 고르기',onclick:()=>file.click()}))),
+  el('div',{class:'pick'},el('h2',{text:'이름 적기'}),box,el('div',{class:'row'},el('button',{class:'main',text:'적은 이름 넣기',onclick:()=>{const t=box.value.trim(),e=t?go(readPeople([t.split(/\r?\n/).map(x=>x.split(/[\t,]/))]),''):'이름을 적어 주세요.';if(e)ui.err.textContent=e;else $('#dlg').close()}})))],foot:[['닫기']]});
+ file.onchange=async()=>{const f=file.files[0];file.value='';if(!f)return;ui.err.textContent='읽는 중이에요…';try{if(f.size>8e6)throw new Error('파일이 너무 커요.');const data=await b64(f),e=read(await api('/cells','POST',{name:f.name,data}),f.name.replace(/\.\w+$/,'').slice(0,20),()=>api('/files','POST',{files:[{name:f.name,data}]}));if(e)ui.err.textContent=e;else $('#dlg').close()}catch(e){ui.err.textContent=e.message}}}
+/* 여러 반이 든 큰 명단이면 전교생인지 먼저 묻는다 */
+function askWhole(b,whole,part){dialog({title:`${b.length}명을 읽었어요`,body:[el('p',{text:'전교생 명단인가요?'}),el('p',{class:'note',text:(ALL.length?`맞으면 지금 있는 전교생 ${ALL.length}명을 이것으로 바꿔요. `:'')+'구글 시트로 넣은 전교생은 열 때마다 새로 읽어서 전입·전출이 저절로 반영돼요.'})],
+ foot:[['아니요, 일부예요',()=>{setTimeout(part)}],['네, 전교생이에요',async()=>{take(await whole());TAB='all';draw();const n=arr(R.Notes);say(n.length?n[0]:`전교생 ${ALL.length}명을 넣었어요.`+(R.Gone?` 전출·면제 등 ${R.Gone}명은 뺐어요.`:''))},'main']]})}
 function checkList(r,l,guessName,more){const n=el('input',{type:'text',maxlength:20,placeholder:'예: 과학탐구반'});n.value=l?l.name:guessName||'';let got=r.got;const picks=r.ask.map(a=>{const s=el('select',{'aria-label':a.w+' 학생 고르기'},el('option',{value:'?',text:'골라 주세요'}),...a.from.map(p=>el('option',{value:p.k,text:lab(p)})),el('option',{value:'',text:'명단에서 빼기'}));return{a,s}}),box=el('div',{class:'row found'}),put0=el('input',{type:'checkbox'});
  const paint=()=>box.replaceChildren(...got.map(m=>el('button',{class:'chip',title:where(m)||'학년·반 모름','aria-label':m.n+' 빼기',onclick:()=>{got=got.filter(x=>x!==m);paint()}},m.n+(where(m)?' '+where(m).replace(/학년 |반 /g,'-').replace(/[번반]$/,''):''),el('i',{text:'×','aria-hidden':'true'}))));paint();
  dialog({title:`${r.got.length+r.ask.length+(ALL.length?0:0)}명을 찾았어요`,body:[...(r.got.length?[el('p',{class:'note',text:'학생이 아닌 것이 섞였으면 눌러서 빼세요.'}),box]:[]),
@@ -299,7 +305,6 @@ function checkList(r,l,guessName,more){const n=el('input',{type:'text',maxlength
   foot:[['그만두기'],[more?'더하기':l?'바꾸기':'저장',()=>{const v=more?l.name:n.value.trim();if(!v)return'명단 이름을 적어 주세요.';if(picks.some(x=>x.s.value==='?'))return'아직 고르지 않은 학생이 있어요.';if(U.lists.some(x=>x.name===v&&(!l||x.id!==l.id)))return'같은 이름의 명단이 있어요. 다른 이름을 적어 주세요.';
    const m=[...got,...picks.map(x=>by(x.s.value)).filter(Boolean).map(p=>({k:p.k,n:p.name})),...(put0.checked?r.none:[])];if(!m.length)return'명단에 넣을 학생이 없어요.';const id=l?l.id:uid(),uniq=a=>[...new Map(a.map(x=>[x.k,x])).values()];
    change(u=>{const x=u.lists.find(y=>y.id===id);if(x){x.name=v;x.m=uniq(more?[...x.m,...m]:m)}else u.lists.push({id,name:v,m:uniq(m)})});TAB=id;draw();say(more?`'${v}'에 더했어요.`:`'${v}' 명단에 ${uniq(m).length}명을 넣었어요.`)},'main']]})}
-$('#xlist').onclick=()=>pickList();
 
 /* ── 창과 알림 ── */
 function dialog({title,body,foot,wide}){const d=$('#dlg'),err=el('p',{class:'err','aria-live':'polite'});d.className=wide?'wide':'';
@@ -319,14 +324,14 @@ function rosterDialog(first){const url=el('input',{type:'text',placeholder:'http
   el('div',{class:'pick'},el('h2',{text:'구글 시트로 받는 학교'}),el('p',{class:'note',text:'학교에서 나눠 준 명렬표 시트의 주소를 붙여넣으세요.'}),url,el('div',{class:'row'},one('시트 읽기',byUrl))),
   el('div',{class:'pick'},el('h2',{text:'엑셀로 받는 학교'}),el('p',{class:'note',text:'학년·반·번호·이름이 있으면 돼요. 반마다 파일이 따로여도 한꺼번에 고를 수 있어요.'}),picked,keepBox,file,el('div',{class:'row'},el('button',{text:'파일 고르기',onclick:()=>file.click()}),one('엑셀 넣기',byFile)))],
   foot:[...(ALL.length?[['전교생 지우기',()=>{setTimeout(()=>dialog({title:'전교생 명단을 지울까요?',body:[el('p',{class:'note',text:'우리 반, 따로 만든 명단, 양식, 발급 기록은 남아요.'})],foot:[['그만두기'],['지우기',async()=>{take(await api('/roster','DELETE'));sel=[];draw()},'main']]}))}]]:[]),['닫기']]});url.focus()}
-$('#src').onclick=()=>show('people');
+$('#src').onclick=()=>show('people',true);
 async function refresh(quiet){if(!linked)return;const b=$('#again');b.disabled=true;b.textContent='읽는 중…';try{await line;take(await api('/refresh','POST'));draw();const n=arr(R.Notes);if(!quiet)say(n.length?n[0]:`전교생 ${ALL.length}명을 새로 읽었어요.`)}catch(e){say(e.message+(PU.length?' 마지막에 읽은 명단을 쓸게요.':''))}b.disabled=false;b.textContent='새로고침'}
 $('#again').onclick=()=>refresh();
 
 /* ── 학생 명단 화면 ── */
 let TAB='all';
-function show(v){const p=v==='people';$('#ppl').hidden=!p;$('#app').hidden=p;document.title=(p?'학생 명단':'확인증')+' · 한결';history.replaceState(null,'',(p?'/people':'/pass')+location.hash);draw();if(!p)$('#q').focus()}
-$('#toPass').onclick=()=>show('pass');
+function show(v,back){const p=v==='people';if(p)$('#back').hidden=!back;$('#ppl').hidden=!p;$('#app').hidden=p;document.title=(p?'학생 명단':'확인증')+' · 한결';history.replaceState(null,'',(p?'/people':'/pass')+location.hash);draw();if(!p)$('#q').focus()}
+$('#back').onclick=()=>show('pass');
 const cards=(a,del)=>el('div',{class:'kids'},...a.map(x=>el('div',{class:'kid'},el('small',{text:x.no||''}),el('span',{text:x.name}),del?el('button',{'aria-label':x.name+' 빼기',title:'명단에서 빼기',text:'×',onclick:()=>del(x)}):null)));
 function byRoom(a,del){const g=new Map();for(const x of a){const t=x.g&&x.c?`${x.g}학년 ${x.c}반`:'학년·반을 모르는 학생';g.set(t,[...(g.get(t)||[]),x])}return[...g].map(([t,m])=>el('section',{class:'room'},el('h3',{text:`${t} · ${m.length}명`}),cards(m,del)))}
 /* 전교생 명단과 우리 반이 다른 점 */
@@ -334,16 +339,16 @@ function ourDiff(){const[g,c]=ourRoom(),room=ALL.filter(p=>p.g===g&&p.c===c);if(
 async function fillOur(g,c){try{const old=arr(OUR.stu).length;take(await api('/class','POST',{g,c}));draw();say(old?'우리 반 명렬을 전교생 명단에 맞췄어요. 넣어 둔 연락처는 그대로예요.':`우리 반에 ${arr(OUR.stu).length}명을 넣었어요. 자리 바꾸기와 출석에서도 바로 써요.`)}catch(e){say(e.message)}}
 const openOur=()=>api('/class','POST',{open:true}).catch(e=>say(e.message));
 function drawPeople(){if(!['all','our'].includes(TAB)&&!U.lists.some(l=>l.id===TAB))TAB='all';
- const our=arr(OUR.stu),none=!ALL.length&&!our.length&&!U.lists.length,t=(id,name,n)=>el('button',{'aria-pressed':String(TAB===id),onclick:()=>{TAB=id;drawPeople()}},el('span',{text:name}),el('small',{text:n?n+'명':'비어 있음'}));
- $('#ptabs').replaceChildren(t('all','전교생',ALL.length),t('our','우리 반',our.length),el('hr'),...U.lists.map(l=>{const b=t(l.id,l.name,l.m.filter(now).length);b.oncontextmenu=e=>menu(e,listMenu(l));return b}),el('button',{class:'add',text:'+ 명단 더하기',onclick:()=>pickList()}));
+ const our=arr(OUR.stu),none=!ALL.length&&!our.length&&!U.lists.length,t=(id,name,n,how)=>el('button',{'aria-pressed':String(TAB===id),onclick:()=>{TAB=id;drawPeople()}},el('span',{text:name}),el('small',{text:n?(how?how+' · ':'')+n+'명':'비어 있음'}));
+ $('#ptabs').replaceChildren(t('all','전교생',ALL.length,linked?'구글 시트':''),t('our','우리 반',our.length),el('hr'),...U.lists.map(l=>{const b=t(l.id,l.name,l.m.filter(now).length);b.oncontextmenu=e=>menu(e,listMenu(l));return b}),el('button',{class:'add',text:'+ 명단 넣기',onclick:()=>pickList()}));
  const B=$('#pbody'),btn=(t,go,c)=>el('button',{class:c||'',text:t,onclick:go});
  if(none)return B.replaceChildren(el('h2',{text:'어떤 학생을 자주 만나세요?'}),el('p',{class:'note',text:'하나만 넣어도 확인증과 빠른 학생 검색을 바로 쓸 수 있어요. 나중에 더 넣어도 돼요.'}),el('div',{class:'ways'},
   el('button',{onclick:()=>pickList()},el('b',{text:'동아리·맡은 학생'}),el('span',{text:'동아리, 학생회, 가르치는 반. 이름만 적어도 돼요.'})),
   el('button',{onclick:openOur},el('b',{text:'우리 반'}),el('span',{text:'담임 선생님. 연락처까지 넣으면 출석에서도 써요.'})),
   el('button',{onclick:()=>rosterDialog(true)},el('b',{text:'전교생'}),el('span',{text:'학교에서 받은 구글 시트나 엑셀이 있을 때.'}))));
  if(TAB==='all'){const at=text(R.At,16),rooms=new Set(ALL.map(p=>p.g+'-'+p.c)).size;
-  return B.replaceChildren(el('div',{class:'row sp'},el('h2',{text:'전교생'}),el('div',{class:'row'},linked?btn('새로고침',()=>refresh()):null,btn(ALL.length?'다시 넣기':'전교생 넣기',()=>rosterDialog(),ALL.length?'':'main'))),
-   el('p',{class:'note',text:ALL.length?`${rooms}개 반 ${ALL.length}명 · ${linked?'구글 시트를 열 때마다 새로 읽어요':'엑셀로 넣었어요. 전입·전출이 생기면 다시 넣어 주세요'} · ${at}`:'없어도 괜찮아요. 넣어 두면 다른 명단에 이름만 적어도 학년·반·번호가 저절로 붙어요.'}),...arr(R.Notes).map(x=>el('p',{class:'bar',style:{marginTop:'8px'},text:x})),...byRoom(ALL.map(p=>({no:p.n,name:p.name,g:p.g,c:p.c}))))}
+  return B.replaceChildren(el('div',{class:'row sp'},el('h2',{text:'전교생'}),el('div',{class:'row'},linked?btn('새로고침',()=>refresh()):null,btn(ALL.length?(linked?'시트 주소 바꾸기':'다시 넣기'):'전교생 넣기',()=>rosterDialog(),ALL.length?'':'main'))),
+   el('p',{class:'note',text:ALL.length?`${rooms}개 반 ${ALL.length}명 · ${linked?'구글 시트와 이어져 있어요. 열 때마다 새로 읽어요':'엑셀로 넣었어요. 전입·전출이 생기면 다시 넣어 주세요'} · ${at}`:'없어도 괜찮아요. 넣어 두면 다른 명단에 이름만 적어도 학년·반·번호가 저절로 붙어요.'}),...arr(R.Notes).map(x=>el('p',{class:'bar',style:{marginTop:'8px'},text:x})),...byRoom(ALL.map(p=>({no:p.n,name:p.name,g:p.g,c:p.c}))))}
  if(TAB==='our'){const d=ourDiff(),rooms=[...new Set(ALL.map(p=>p.g+'-'+p.c))],pick=el('select',{'aria-label':'우리 반 고르기',style:{width:'160px'}},el('option',{value:'',text:'우리 반 고르기'}),...rooms.map(x=>el('option',{value:x,text:x.replace('-','학년 ')+'반'})));pick.onchange=()=>{if(pick.value)fillOur(...pick.value.split('-').map(Number))};
   return B.replaceChildren(el('div',{class:'row sp'},el('h2',{text:'우리 반'+(OUR.name?` · ${OUR.name}`:'')}),el('div',{class:'row'},!our.length&&rooms.length?pick:null,btn(our.length?'연락처·학적 고치기':'직접 넣기',openOur,our.length||rooms.length?'':'main'))),
    el('p',{class:'note',text:our.length?`${our.length}명 · 자리 바꾸기, 출석, 사진관도 이 명렬을 써요`:rooms.length?'전교생 명단에서 반만 고르면 이름이 저절로 들어가요.':'담임 선생님이 쓰는 명렬이에요. 담임이 아니면 비워 두세요.'}),
@@ -449,7 +454,7 @@ function editor(f,fresh,notes){let side=0,last=null;const name=el('input',{type:
 
 /* ── 시작 ── */
 (async()=>{$('#date').value=today();try{take(await api(''))}catch(e){dialog({title:'화면을 열지 못했어요',body:[el('p',{text:e.message})]});return}
- ready=true;$('#teacher').value=U.teacher;F();U.form=(U.forms.find(f=>f.id===U.form)||U.forms[0]).id;enterForm();draw();if(location.pathname==='/people'||!PU.length)show('people');else $('#q').focus();if(linked)refresh(true)})();
+ ready=true;$('#teacher').value=U.teacher;F();U.form=(U.forms.find(f=>f.id===U.form)||U.forms[0]).id;enterForm();draw();if(location.pathname==='/people')show('people');else if(!PU.length)show('people',true);else $('#q').focus();if(linked)refresh(true)})();
 /* 창을 밤새 켜 두어도 날짜는 오늘로. 다른 창에서 바꾼 것도 돌아올 때 받는다 */
 addEventListener('focus',async()=>{if(!ready)return;if(auto&&$('#date').value!==today()){$('#date').value=today();soon()}if($('#dlg').open)return;try{await line;const j=await api('');if(j.rev!==rev||(j.roster||{}).At!==R.At||JSON.stringify(j.our)!==JSON.stringify(OUR)){const f=U.form;take(j);if(U.forms.some(x=>x.id===f))U.form=f;if(document.activeElement!==$('#teacher'))$('#teacher').value=U.teacher;draw()}}catch(e){}});
 </script></body></html>

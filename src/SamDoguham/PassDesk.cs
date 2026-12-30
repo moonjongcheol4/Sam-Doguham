@@ -204,19 +204,26 @@ namespace SamDoguham
 
         private static PhotoServer.Reply SetLink(Dictionary<string, object> d)
         {
-            string url = Str(d, "url").Trim();
-            if (Regex.IsMatch(url, @"docs\.google\.com/spreadsheets/d/e/")) throw new ToolboxException("'웹에 게시'한 주소예요. 시트 화면에서 [공유] → [링크 복사]로 받은 주소를 넣어 주세요.");
-            var m = Regex.Match(url, @"^https://docs\.google\.com/spreadsheets/(?:u/\d+/)?d/([A-Za-z0-9_-]{20,100})(?:[/?#]|$)");
-            if (!m.Success) throw new ToolboxException("구글 시트 주소가 아니에요. https://docs.google.com/spreadsheets/ 로 시작하는 주소를 넣어 주세요.");
-            var r = Download(m.Groups[1].Value);
+            string id = SheetId(Str(d, "url"));
+            var r = Download(id);
             lock (Gate)
             {
                 Write(RosterFile, r);
                 var s = Load<Saved>(StateFile);
-                s.Link = m.Groups[1].Value; s.Rev++;
+                s.Link = id; s.Rev++;
                 Write(StateFile, s);
             }
             return All();
+        }
+
+        /// <summary>붙여넣은 주소에서 시트 번호만 꺼낸다. 구글 시트가 아니면 까닭을 담은 예외.</summary>
+        private static string SheetId(string url)
+        {
+            url = url.Trim();
+            if (Regex.IsMatch(url, @"docs\.google\.com/spreadsheets/d/e/")) throw new ToolboxException("'웹에 게시'한 주소예요. 시트 화면에서 [공유] → [링크 복사]로 받은 주소를 넣어 주세요.");
+            var m = Regex.Match(url, @"^https://docs\.google\.com/spreadsheets/(?:u/\d+/)?d/([A-Za-z0-9_-]{20,100})(?:[/?#]|$)");
+            if (!m.Success) throw new ToolboxException("구글 시트 주소가 아니에요. https://docs.google.com/spreadsheets/ 로 시작하는 주소를 넣어 주세요.");
+            return m.Groups[1].Value;
         }
 
         private static PhotoServer.Reply Refresh()
@@ -230,7 +237,9 @@ namespace SamDoguham
         }
 
         /// <summary>시트를 엑셀 파일로 받아 읽는다. 받을 곳은 언제나 docs.google.com이다.</summary>
-        private static Roster Download(string id)
+        private static Roster Download(string id) => Pack(RosterReader.Read(new[] { new KeyValuePair<string, byte[]>("구글 시트", Fetch(id)) }), "sheet");
+
+        private static byte[] Fetch(string id)
         {
             byte[] data;
             try
@@ -246,10 +255,10 @@ namespace SamDoguham
             }
             catch (Exception e) when (e is HttpRequestException || e is OperationCanceledException) { throw new ToolboxException("인터넷에 연결하지 못해서 시트를 읽지 못했어요."); }
             if (data.Length < 4 || data[0] != 'P' || data[1] != 'K') throw new ToolboxException(Closed);   // 로그인 화면이 왔다
-            return Pack(RosterReader.Read(new[] { new KeyValuePair<string, byte[]>("구글 시트", data) }), "sheet");
+            return data;
         }
 
-        private const string Closed = "이 시트는 로그인한 사람만 볼 수 있어요. 시트를 엑셀 파일로 내려받아 [엑셀 넣기]로 넣어 주세요.";
+        private const string Closed = "이 시트는 로그인한 사람만 볼 수 있어요. 시트에서 [파일 → 다운로드 → Excel]로 받은 다음, 그 엑셀 파일을 넣어 주세요.";
 
         private static Roster Pack(RosterReader.Result r, string from) => new Roster
         {
@@ -288,11 +297,14 @@ namespace SamDoguham
         private static object OneFile(Dictionary<string, object> d)
         {
             byte[] data;
-            try { data = Convert.FromBase64String(Str(d, "data")); }
-            catch (FormatException) { throw new ToolboxException("보낸 파일이 올바르지 않아요."); }
-            var cells = RosterReader.Cells(FileName(d), data);
+            string name = FileName(d);
+            if (Str(d, "url").Length > 0) { data = Fetch(SheetId(Str(d, "url"))); name = "구글 시트"; }
+            else
+                try { data = Convert.FromBase64String(Str(d, "data")); }
+                catch (FormatException) { throw new ToolboxException("보낸 파일이 올바르지 않아요."); }
+            var cells = RosterReader.Cells(name, data);
             var pupils = new List<object[]>();   // 학년·반·번호까지 다 있는 명렬표면 그대로 쓴다
-            try { pupils = RosterReader.Read(new[] { new KeyValuePair<string, byte[]>(FileName(d), data) }).Pupils.Select(p => new object[] { p.G, p.C, p.N, p.Name }).ToList(); }
+            try { pupils = RosterReader.Read(new[] { new KeyValuePair<string, byte[]>(name, data) }).Pupils.Select(p => new object[] { p.G, p.C, p.N, p.Name }).ToList(); }
             catch (ToolboxException) { }
             return new { cells, pupils };
         }
