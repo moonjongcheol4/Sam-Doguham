@@ -64,12 +64,15 @@ namespace SamDoguham
                         }
                         catch (SocketException e) { last = e; }
                     }
-                    if (_listener == null) throw new IOException("사진관 문을 열 자리(포트)를 찾지 못했어요.", last);
+                    if (_listener == null) throw new IOException("화면을 열 자리(포트)를 찾지 못했어요.", last);
                     Task.Run(AcceptLoop);
                 }
                 return $"http://127.0.0.1:{Port}/#k={_key}";
             }
         }
+
+        /// <summary>확인증 화면의 주소 (화면은 pass.html, 하는 일은 PassDesk)</summary>
+        public static string StartPass() => Start().Replace("/#", "/pass#");
 
         private static async Task AcceptLoop()
         {
@@ -94,7 +97,7 @@ namespace SamDoguham
             public byte[] Body = new byte[0];
         }
 
-        private class Reply
+        internal class Reply
         {
             public int Status = 200;
             public string Type = "application/json; charset=utf-8";
@@ -195,9 +198,10 @@ namespace SamDoguham
             if (!path.StartsWith("/api/")) return req.Method == "GET" ? Static(path) : Reply.Error(405, "method");
 
             req.Headers.TryGetValue("X-Hangyeol", out var key);
-            if (string.IsNullOrEmpty(key) || !SameText(key, _key)) return Reply.Error(403, "열쇠가 맞지 않아요. 한결에서 사진관을 다시 열어 주세요.");
+            if (string.IsNullOrEmpty(key) || !SameText(key, _key)) return Reply.Error(403, "열쇠가 맞지 않아요. 한결에서 다시 열어 주세요.");
 
             var parts = path.Substring(5).Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 1 && parts[0] == "pass") return PassDesk.Handle(req.Method, parts, req.Body);   // 시트를 읽는 동안 사진관을 붙잡지 않게 Gate 밖에서
             lock (Gate)
             {
                 if (parts.Length == 1 && parts[0] == "info" && req.Method == "GET") return Info();
@@ -241,6 +245,7 @@ namespace SamDoguham
         private static Reply Static(string path)
         {
             if (path == "/") path = "/index.html";
+            if (path == "/pass") path = "/pass.html";
             string name = path.TrimStart('/');
             if (name.Contains("/") || name.Contains("\\") || name.Contains("..")) return Reply.Error(404, "not found");
             string ext = Path.GetExtension(name).ToLowerInvariant();
@@ -261,7 +266,7 @@ namespace SamDoguham
             }
             else
             {
-                using (var s = typeof(PhotoServer).Assembly.GetManifestResourceStream("SamDoguham.photo." + name))
+                using (var s = typeof(PhotoServer).Assembly.GetManifestResourceStream(name == "pass.html" ? "SamDoguham.pass.html" : "SamDoguham.photo." + name))
                 {
                     if (s == null) return Reply.Error(404, "not found");
                     using (var ms = new MemoryStream()) { s.CopyTo(ms); body = ms.ToArray(); }

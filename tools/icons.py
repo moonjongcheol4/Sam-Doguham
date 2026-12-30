@@ -1,4 +1,4 @@
-COL=dict(sam="#2F6F5E",qr="#1F7A80",pdf="#C2453B",neis="#217346",gong="#2C3E66",han="#2B63C4",att="#25795A",odab="#7A5AA6",sci="#B5781F",timer="#2F6FB5",pick="#D8503F",seat="#8A6A3B",cls="#4A6FA5",photo="#E0567A",egg="#C98512")
+COL=dict(sam="#2F6F5E",qr="#1F7A80",pdf="#C2453B",neis="#217346",gong="#2C3E66",han="#2B63C4",att="#25795A",odab="#7A5AA6",sci="#B5781F",timer="#2F6FB5",pick="#D8503F",seat="#8A6A3B",cls="#4A6FA5",photo="#E0567A",egg="#C98512",pass_="#B4532A")
 NAME=dict(sam="한결",qr="QR 바로가기",pdf="PDF 도구함",neis="성적 분석",gong="공문 도우미",han="한글 도우미",att="체험학습 출석체크",odab="오답노트",sci="나만의 과학실",timer="타이머",pick="뽑기",seat="자리 바꾸기",cls="우리 반 명렬",photo="사진관",egg="알깨기")
 def mix(a,b,t):
     f=lambda s:[int(s[i:i+2],16) for i in (1,3,5)]
@@ -42,6 +42,7 @@ def B(k):
     'seat':ci(48,27,19,"#4DA8FF")+ci(40,21,7.5,W)+ci(56,21,7.5,W)+ci(41.5,22,3.6,INK)+ci(54.5,22,3.6,INK)+rc(14,62,9,28,4,d)+rc(73,62,9,28,4,d)+rc(5,40,86,28,9,"#FFF1CF")+rc(5,58,86,12,6,"#D2AF72")+ln("M30 52 H62 M55 46 L62 52 L55 58",R,5),
     'photo':photo_B(c,mix(c,"#000000",.25),mix(c,W,.5)),
     'egg':egg_B(c),
+    'pass_':pass_B(c),
     'cls':rc(13,12,70,78,11,c)+rc(21,22,54,60,5,W)+rc(33,5,30,16,6,d)+rc(41,9,14,5,2.5,Y)+"".join(ci(32,y,5.2,q)+ln(f"M44 {y} H66",mix(c,W,.45),5) for y,q in ((36,"#4DA8FF"),(52,Y),(68,"#E5484D"))),
     }[k]
 def face(x,y,s=1,c=INK,ch=None):
@@ -65,6 +66,7 @@ def C(k):
     'seat':rc(24,64,8,17,4,d)+rc(64,64,8,17,4,d)+ci(48,35,18,"#FFC84A")+face(48,33,1.05,INK,ch)+rc(14,48,68,20,8,c)+rc(14,48,68,9,4.5,mix(c,W,.35)),
     'photo':photo_C(c),
     'egg':egg_C(c),
+    'pass_':pass_C(c),
     'cls':rc(20,19,56,62,11,c)+rc(35,12,26,13,5,d)+rc(43,15,10,4.5,2.2,Y)+face(48,44,1.1,W,mix(c,ch,.6))+ln("M32 65 H64",W,5)+ln("M32 73 H52",l,4),
     }[k]
 # 사진관: 기울어진 네 칸 사진 띠 (뒤에 한 장 더, 반짝 별)
@@ -87,4 +89,13 @@ def egg_B(c):
 def egg_C(c):
     return (pa("M48 14 C66 14 76 40 76 56 C76 72 64 82 48 82 C32 82 20 72 20 56 C20 40 30 14 48 14 Z",c)+pa("M22 46 L31 38 L39 47 L48 37 L57 47 L65 38 L74 46 L72.500 38 L65 31 L57 40 L48 30 L39 40 L31 31 L23.500 38 Z",W)
             +face(48,60,1.1,W,mix(c,"#FF9C8F",.7)))
+# 확인증: 절취선이 있는 증명서와 확인 표시 / 웃는 증명서
+def pass_B(c):
+    l=mix(c,W,.45);d=mix(c,"#000000",.28)
+    return ('<g transform="rotate(8 50 44)">'+rc(18,10,68,62,8,l)+'</g>'+rc(6,18,76,62,8,W)+rc(6,18,76,62,8,mix(c,W,.9))+pa("M6 26 Q6 18 14 18 H74 Q82 18 82 26 V35 H6 Z",c)
+            +ln("M30 26.5 H58",W,5)+ln("M18 47 H52 M18 60 H42",l,5.5)+ci(68,68,20,W)+ci(68,68,16.5,c)+ln("M60 68.5 L66 74.5 L76.5 62.5",Y,6))
+def pass_C(c):
+    d=mix(c,"#000000",.3)
+    return (rc(16,24,64,50,11,c)+ci(16,49,6.5,mix(c,W,.82))+ci(80,49,6.5,mix(c,W,.82))+pa("M16 35 Q16 24 27 24 H69 Q80 24 80 35 V36 H16 Z",d)+ln("M38 30 H58",W,4)
+            +face(48,52,1.1,W,mix(c,"#FFB3A0",.6))+ln("M34 67 H62",Y,4,' stroke-dasharray="1 7"'))
 def svg(f,k,s,extra=""): return f'<svg viewBox="0 0 96 96" width="{s}" height="{s}" {extra}>{f(k)}</svg>'
