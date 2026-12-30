@@ -47,6 +47,7 @@ namespace SamDoguham
                 if (what == "link" && method == "POST") return SetLink(Body(body));
                 if (what == "refresh" && method == "POST") return Refresh();
                 if (what == "files" && method == "POST") return AddFiles(Body(body));
+                if (what == "cells" && method == "POST") return PhotoServer.Reply.Json(Store.ToJson(OneFile(Body(body))));
                 if (what == "roster" && method == "DELETE") return Forget();
             }
             catch (ToolboxException e) { return PhotoServer.Reply.Error(400, e.Message); }
@@ -171,7 +172,7 @@ namespace SamDoguham
             var files = new List<KeyValuePair<string, byte[]>>();
             foreach (var f in (d.TryGetValue("files", out var list) ? list as object[] : null) ?? new object[0])
                 if (f is Dictionary<string, object> one)
-                    try { files.Add(new KeyValuePair<string, byte[]>(Path.GetFileName(Regex.Replace(Str(one, "name"), "[\"<>|:*?\\\\/\\x00-\\x1f]", " ")), Convert.FromBase64String(Str(one, "data")))); }
+                    try { files.Add(new KeyValuePair<string, byte[]>(FileName(one), Convert.FromBase64String(Str(one, "data")))); }
                     catch (FormatException) { throw new ToolboxException("보낸 파일이 올바르지 않아요."); }
             if (files.Count == 0) throw new ToolboxException("파일을 골라 주세요.");
             var r = Pack(RosterReader.Read(files), "file");
@@ -191,6 +192,17 @@ namespace SamDoguham
             }
             return All();
         }
+
+        /// <summary>자주 쓰는 명단을 만들 엑셀 하나. 읽어서 돌려주기만 하고 저장하지 않는다.</summary>
+        private static List<string[][]> OneFile(Dictionary<string, object> d)
+        {
+            byte[] data;
+            try { data = Convert.FromBase64String(Str(d, "data")); }
+            catch (FormatException) { throw new ToolboxException("보낸 파일이 올바르지 않아요."); }
+            return RosterReader.Cells(FileName(d), data);
+        }
+
+        private static string FileName(Dictionary<string, object> d) => Path.GetFileName(Regex.Replace(Str(d, "name"), "[\"<>|:*?\\\\/\\x00-\\x1f]", " "));
 
         private static PhotoServer.Reply Forget()
         {

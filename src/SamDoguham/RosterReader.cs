@@ -55,6 +55,10 @@ namespace SamDoguham
             return all;
         }
 
+        /// <summary>엑셀·CSV의 칸을 그대로 꺼낸다 (자주 쓰는 명단 만들기용. 누구인지는 화면이 명렬과 견줘 찾는다).</summary>
+        public static List<string[][]> Cells(string file, byte[] data) =>
+            Open(file, data).Take(20).Select(s => s.Rows.Take(3000).Select(r => r.Take(60).Select(c => c.Length > 60 ? c.Substring(0, 60) : c).ToArray()).ToArray()).ToList();
+
         // ── ① 반 칸 ───────────────────────────────────────────
 
         private static bool Blocks(Sheet s, Result all)
