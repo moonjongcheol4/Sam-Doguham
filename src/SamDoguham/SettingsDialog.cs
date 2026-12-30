@@ -15,6 +15,7 @@ namespace SamDoguham
     public class SettingsDialog : Form
     {
         private readonly UserSettings _settings;
+        private readonly HotKey _hotKey;
         private readonly Func<bool> _save;   // 내 설정 저장 (실패하면 안내 창을 띄우고 false)
 
         private readonly Label _schoolName = new SmoothLabel { AutoSize = true, Font = Theme.Title(14), Margin = new Padding(0) };
@@ -35,8 +36,9 @@ namespace SamDoguham
         /// <summary>글꼴을 바꿔서 한결을 다시 켜야 하면 true</summary>
         public bool RestartWanted { get; private set; }
 
-        public SettingsDialog(UserSettings settings, Func<bool> save)
+        public SettingsDialog(UserSettings settings, Func<bool> save, HotKey hotKey = null)
         {
+            _hotKey = hotKey;
             _settings = settings;
             _save = save;
 
@@ -67,6 +69,7 @@ namespace SamDoguham
             body.Controls.Add(BuildAi());
             body.Controls.Add(BuildIcons());
             body.Controls.Add(BuildFont());
+            body.Controls.Add(BuildFinder());
             body.Controls.Add(BuildAlarm());
             body.Controls.Add(BuildSchool());
             body.Controls.Add(BuildStartup());
@@ -150,6 +153,29 @@ namespace SamDoguham
             Look();
             inside.Controls.Add(Row(toggle, state));
             foreach (var r in rows) inside.Controls.Add(r);
+            return card;
+        }
+
+        // ════════════════════════════════════════════════════════
+        //  빠른 학생 검색
+        // ════════════════════════════════════════════════════════
+
+        private Control BuildFinder()
+        {
+            var card = Card("빠른 학생 검색", "어떤 프로그램을 쓰고 있든 단축키를 누르면 학생을 찾아서 복사할 수 있어요.\n[확인증]에 넣은 전교생 명렬을 써요.", out var inside);
+            var pick = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.Plain(10), Width = Px(190), Margin = new Padding(Px(8), Px(3), 0, 0), AccessibleName = "빠른 학생 검색 단축키" };
+            pick.Items.AddRange(HotKey.Names);
+            pick.SelectedIndex = Math.Max(0, Math.Min(HotKey.Names.Length - 1, _settings.NameKey));
+            var state = new SmoothLabel { AutoSize = true, Font = Theme.Body(10.5f, true), Margin = new Padding(Px(8), Px(8), 0, 0) };
+            void Look()
+            {
+                bool off = _settings.NameKey == HotKey.Names.Length - 1, works = _hotKey != null && _hotKey.Works;
+                state.Text = off ? "" : works ? "쓸 수 있어요" : "다른 프로그램이 쓰는 단축키예요";
+                state.ForeColor = works ? Theme.Accent : Theme.Notice;
+            }
+            pick.SelectedIndexChanged += (s, e) => { _settings.NameKey = pick.SelectedIndex; _save(); _hotKey?.Use(_settings.NameKey); Look(); };
+            Look();
+            inside.Controls.Add(Row(new SmoothLabel { Text = "단축키", AutoSize = true, Margin = new Padding(0, Px(8), 0, 0) }, pick, state));
             return card;
         }
 

@@ -95,6 +95,7 @@ namespace SamDoguham
                 Startup.FixPath();
                 if (_memos.Open) ShowMemo();
                 StartAlarm();
+                StartFinder();
                 _mail.Tick += (t, x) => { _ = _attend.SyncAsync(); };
                 _mail.Start();
                 _ = _attend.SyncAsync();
@@ -104,7 +105,7 @@ namespace SamDoguham
                 ShowUpdateBar();
                 await RefreshAsync(force: false);
             };
-            FormClosed += (s, e) => { _leaving = true; _alarm?.Dispose(); _memo?.Close(); _lunchWatch.Stop(); _lunch?.Dispose(); };   // 적던 메모까지 저장하고 끝낸다
+            FormClosed += (s, e) => { _leaving = true; _alarm?.Dispose(); _hotKey?.Dispose(); _finder?.Dispose(); _memo?.Close(); _lunchWatch.Stop(); _lunch?.Dispose(); };   // 적던 메모까지 저장하고 끝낸다
             _auto.Tick += async (s, e) =>
             {
                 if (InTheMiddle()) { Again(1); return; }
@@ -1700,6 +1701,22 @@ namespace SamDoguham
             catch (Exception) { Note($"'{NameOf(t)}' 화면을 열지 못했어요. 백신이나 학교 PC의 실행 제한 때문일 수 있어요."); }
         }
 
+        // ── 빠른 학생 검색 ──
+        private HotKey _hotKey;
+        private FinderForm _finder;
+
+        private void StartFinder()
+        {
+            _hotKey = new HotKey(() =>
+            {
+                if (_finder == null || _finder.IsDisposed)
+                    _finder = new FinderForm(_settings, SaveSettingsQuiet) { OpenRoster = () => ShowPass(new ToolSpec { Id = "pass", Name = "확인증" }) };
+                _finder.Toggle();
+            });
+            _hotKey.Use(_settings.NameKey);
+            _ = Task.Run(() => PassDesk.Freshen());
+        }
+
         // ── 일정 알림 ──
         private AlarmWatch _alarm;
         private AlarmForm _corner, _center;
@@ -1743,7 +1760,7 @@ namespace SamDoguham
         private void ShowSettings()
         {
             bool restart;
-            using (var d = new SettingsDialog(_settings, SaveSettingsQuiet))
+            using (var d = new SettingsDialog(_settings, SaveSettingsQuiet, _hotKey))
             {
                 d.ShowDialog(this);
                 restart = d.RestartWanted;
@@ -1775,6 +1792,7 @@ namespace SamDoguham
                 "· [내 목록]에는 자주 쓰는 사이트·파일·폴더를 직접 추가할 수 있어요.\n" +
                 "· 켜면 저절로 새 버전을 확인해요. 업데이트가 있으면 빨간 숫자가 뜨고, 마우스를 올리면 무엇인지 나와요. 누르면 업데이트할 수 있어요.\n" +
                 "· [설정]에 우리 학교와 나이스 인증키를 넣으면 [급식] 단추가 보여요. 올리면 잠깐 뜨고, 누르면 따로 띄워 둬요.\n" +
+                "· 빠른 학생 검색: 어디서든 단축키(처음에는 Ctrl + Alt + F)를 누르고 이름을 치면 학년·반·번호까지 복사해요.\n" +
                 "· [학사일정] 탭에서 학사일정과 구글 캘린더를 같이 보고 일정을 추가해요. 시각이 있는 일정은 시작하기 전에 알려 줘요 ([설정]에서 끌 수 있어요). '바로 저장'으로 연결하면 고치고 지우는 것까지 구글에 바로 반영돼요.\n" +
                 "· [설정]에서 윈도우를 켤 때 한결도 같이 켜지게 할 수 있어요.\n" +
                 "· [설정]에서 우리 학교·글꼴·아이콘을 고르고 AI API 키를 넣을 수 있어요. 키는 이 컴퓨터에만 암호화해서 저장돼요.\n\n" +

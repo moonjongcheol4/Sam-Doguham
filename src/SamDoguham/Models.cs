@@ -54,6 +54,8 @@ namespace SamDoguham
         public bool AlarmMorning { get; set; } = true;                     // 처음 켰을 때 오늘 일정 모아 보기
         public int AlarmBefore { get; set; } = 10;                         // 시작하기 몇 분 전에 알릴지
         public bool AlarmQuiet { get; set; } = true;                       // 교실 화면에 비추는 중에는 모아 두기
+        public int NameKey { get; set; }                                   // 빠른 학생 검색 단축키 (HotKey.Names의 순서)
+        public int NameShape { get; set; }                                 // 빠른 학생 검색에서 복사할 모양 (NameSearch.Shapes의 순서)
         public bool HomeroomTab { get; set; }                              // "담임 도구" 탭을 한 번 만들어 줬는지 (지우면 다시 안 만든다)
         public string LessonTab { get; set; } = "lesson";                   // "내 수업 자료"를 보여 줄 탭
         public Dictionary<string, string> NameOf { get; set; } = new Dictionary<string, string>(); // 내가 바꾼 이름 (id → 이름)

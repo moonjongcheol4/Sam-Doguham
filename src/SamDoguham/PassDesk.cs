@@ -84,6 +84,25 @@ namespace SamDoguham
             if (File.Exists(file)) File.Replace(temp, file, null); else File.Move(temp, file);
         }
 
+        /// <summary>빠른 학생 검색이 쓰는 전교생 (번호 순). 아직 명렬을 안 넣었으면 빈 목록.</summary>
+        public static List<RosterReader.Pupil> Pupils()
+        {
+            lock (Gate)
+                return Load<Roster>(RosterFile).Pupils.Where(p => p != null && p.Length >= 4)
+                    .Select(p => new RosterReader.Pupil { G = Convert.ToInt32(p[0]), C = Convert.ToInt32(p[1]), N = Convert.ToInt32(p[2]), Name = p[3] as string ?? "" }).ToList();
+        }
+
+        /// <summary>오늘 아직 시트를 안 읽었으면 조용히 새로 읽는다. 못 읽으면 앞에 읽은 명렬을 쓴다.</summary>
+        public static void Freshen()
+        {
+            try
+            {
+                lock (Gate) if (Load<Saved>(StateFile).Link.Length == 0 || Load<Roster>(RosterFile).At.StartsWith(DateTime.Now.ToString("yyyy-MM-dd"))) return;
+                Refresh();
+            }
+            catch (Exception) { }
+        }
+
         private static PhotoServer.Reply All()
         {
             lock (Gate)
